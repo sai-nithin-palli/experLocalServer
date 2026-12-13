@@ -1,0 +1,341 @@
+//package com.dgca.bcas.service;
+//
+//import java.util.ArrayList;
+//import java.util.Base64;
+//import java.util.List;
+//
+//import org.springframework.stereotype.Service;
+//import org.springframework.transaction.annotation.Transactional;
+//import org.springframework.util.CollectionUtils;
+//import org.springframework.util.StringUtils;
+//
+//import com.dgca.bcas.constants.ErrorCodes;
+//import com.dgca.bcas.dto.request.AEPSyncRequestDTO;
+//import com.dgca.bcas.dto.request.AEPTerminalRequestDTO;
+//import com.dgca.bcas.dto.request.AEPZoneRequestDTO;
+//import com.dgca.bcas.entity.biometric.FaceTemplate;
+//import com.dgca.bcas.entity.master.MasterTerminal;
+//import com.dgca.bcas.entity.master.MasterZone;
+//import com.dgca.bcas.entity.permit.PermitHolder;
+//import com.dgca.bcas.entity.permit.PermitZoneMapping;
+//import com.dgca.bcas.enums.AEPType;
+//import com.dgca.bcas.enums.Gender;
+//import com.dgca.bcas.enums.PermitHolderStatus;
+//import com.dgca.bcas.exception.BadRequestException;
+//import com.dgca.bcas.exception.ResourceNotFoundException;
+//import com.dgca.bcas.repository.FaceTemplateRepository;
+//import com.dgca.bcas.repository.MasterTerminalRepository;
+//import com.dgca.bcas.repository.MasterZoneRepository;
+//import com.dgca.bcas.repository.PermitHolderRepository;
+//import com.dgca.bcas.repository.PermitZoneMappingRepository;
+//
+//import lombok.RequiredArgsConstructor;
+//import lombok.extern.slf4j.Slf4j;
+//
+//@Slf4j
+//@Service
+//@RequiredArgsConstructor
+//public class AEPTransactionalService {
+//	
+//    private final PermitHolderRepository permitHolderRepository;
+//    private final PermitZoneMappingRepository permitZoneMappingRepository;
+//    private final FaceTemplateRepository faceTemplateRepository;
+//    private final MasterTerminalRepository terminalRepository;
+//    private final MasterZoneRepository zoneRepository;
+//	
+//	 @Transactional()
+//	    public void processSingleAEP(AEPSyncRequestDTO request) {
+//		 log.info("[AEPTransactionalService] Came to processSingleAEP");
+//	        String txType = request.getTransactionType().toUpperCase();
+//	        switch (txType) {
+//	            case "ADD" -> processAdd(request);
+//	            case "UPDATE" -> processUpdate(request);
+//	            case "DELETE" -> processDelete(request);
+//	            default -> throw new BadRequestException(
+//	                    ErrorCodes.INVALID_TRANSACTION_TYPE ,
+//	                    "Invalid transactionType: " + request.getTransactionType());
+//	        }
+//	    }
+//
+//	    // ADD 
+//	    private void processAdd(AEPSyncRequestDTO request) {
+//	    	log.info("[AEPTransactionalService] Came to Process ADD");
+//	        validateForAdd(request);
+//
+//	        boolean exists = permitHolderRepository
+//	                .findByAepNumber(request.getAepNumber())
+//	                .isPresent();
+//	        if (exists) {
+//	            throw new BadRequestException(
+//	                    ErrorCodes.AEP_ALREADY_EXISTS,
+//	                    "AEP already exists with number: " + request.getAepNumber());
+//	        }
+//
+//	        PermitHolder holder = PermitHolder.builder()
+//	                .aepNumber(request.getAepNumber())
+//	                .userId(request.getUserId())
+//	                .status(resolveStatus(request.getStatus()))
+//	                .validityFrom(request.getValidityFrom())
+//	                .validityTo(request.getValidityTo())
+//	                .synced(false)
+//	                .build();
+//
+//	        applyOptionalFields(holder, request);
+//	        holder = permitHolderRepository.save(holder);
+//	        log.info("PermitHolder created for AEP: {}", request.getAepNumber());
+//
+//	        saveFaceTemplate(request, holder);
+//	        replaceZoneMappings(request, holder);
+//	    }
+//
+//	    // UPDATE
+//	    private void processUpdate(AEPSyncRequestDTO request) {
+//	    	log.info("[AEPTransactionalService] Came to Process UPDATE");
+//	        validateForUpdate(request);
+//
+//	        PermitHolder holder = permitHolderRepository
+//	                .findByAepNumber(request.getAepNumber())
+//	                .orElseThrow(() -> new ResourceNotFoundException(
+//	                        ErrorCodes.AEP_NOT_FOUND,
+//	                        "AEP not found with number: " + request.getAepNumber()));
+//
+//	        PermitHolderStatus currentStatus = holder.getStatus();
+//	        PermitHolderStatus requestedStatus = resolveStatus(request.getStatus());
+//
+//	        boolean isCurrentlyActive = currentStatus == PermitHolderStatus.ACTIVE;
+//	        boolean isRequestingActive = requestedStatus == PermitHolderStatus.ACTIVE;
+//
+//	        if (isCurrentlyActive || isRequestingActive) {
+//	            // full update — DB is active OR reactivating from suspended/revoked
+//	            holder.setStatus(requestedStatus);
+//	            holder.setValidityFrom(request.getValidityFrom());
+//	            holder.setValidityTo(request.getValidityTo());
+//	            holder.setSynced(false);
+//	            applyOptionalFields(holder, request);
+//	            holder = permitHolderRepository.save(holder);
+//	            log.info("Full update performed for AEP: {} | DB status was: {} | New status: {}",
+//	                    request.getAepNumber(), currentStatus, requestedStatus);
+//
+//	            // zones replaced only if terminals present
+//	            if (!CollectionUtils.isEmpty(request.getTerminals())) {
+//	                replaceZoneMappings(request, holder);
+//	            } else {
+//	                log.info("No terminals in request — zone mappings unchanged for AEP: {}",
+//	                        request.getAepNumber());
+//	            }
+//	            
+//	            if (StringUtils.hasText(request.getFaceEmbeddings())) {
+//	            	saveFaceTemplate(request, holder);
+//	            }
+//
+//	        } else {
+//	            // DB is suspended/revoked and request is also not active
+//	            // only status change allowed
+//	            holder.setStatus(requestedStatus);
+//	            holder.setSynced(false);
+//	            permitHolderRepository.save(holder);
+//	            log.info("Status-only update performed for AEP: {} | DB status was: {} | New status: {}",
+//	                    request.getAepNumber(), currentStatus, requestedStatus);
+//	        }
+//	    }
+//
+//	    // DELETE
+//	    private void processDelete(AEPSyncRequestDTO request) {
+//	    	log.info("[AEPTransactionalService] Came to Process DELETE");
+//	        PermitHolder holder = permitHolderRepository
+//	                .findByAepNumber(request.getAepNumber())
+//	                .orElseThrow(() -> new ResourceNotFoundException(
+//	                        ErrorCodes.AEP_NOT_FOUND,
+//	                        "AEP not found with number: " + request.getAepNumber()));
+//
+//	        holder.setStatus(PermitHolderStatus.SUSPEND);
+//	        holder.setSynced(false);
+//	        permitHolderRepository.save(holder);
+//	        log.info("PermitHolder soft deleted for AEP: {}", request.getAepNumber());
+//	    }
+//
+//	    // FACE TEMPLATE 
+//	    private void saveFaceTemplate(AEPSyncRequestDTO request, PermitHolder holder) {
+//	    	log.info("[AEPTransactionalService] Came to save Face Template");
+//	        FaceTemplate faceTemplate = faceTemplateRepository
+//	                .findByHolder(holder)
+//	                .orElse(FaceTemplate.builder().holder(holder).build());
+//
+////	        faceTemplate.setTemplateHash(request.getFaceEmbeddings());
+//	        byte[] embeddingBytes = Base64.getDecoder().decode(request.getFaceEmbeddings());
+//	        faceTemplate.setEncryptedTemplate(embeddingBytes);
+//	        if (StringUtils.hasText(request.getAepPhoto())) {
+//	            try {
+//	                byte[] photoBytes = Base64.getDecoder().decode(request.getAepPhoto());
+//	                faceTemplate.setAepPhoto(photoBytes);
+//	            } catch (IllegalArgumentException ex) {
+//	            	 throw new BadRequestException(
+//	            	                ErrorCodes.REQUEST_VALIDATION_ERROR,
+//	            	                "Invalid face template data for AEP Number: " + request.getAepNumber()
+//	            	        );
+//	            }
+//	        }
+//	        faceTemplateRepository.save(faceTemplate);
+//	        log.info("FaceTemplate saved for AEP: {}", request.getAepNumber());
+//	    }
+//
+//	    // ZONE MAPPINGS
+//
+//	    private void replaceZoneMappings(AEPSyncRequestDTO request, PermitHolder holder) {
+//	    	
+//	    	log.info("[AEPTransactionalService] Came to Replace the Access Mappings");
+//	        // delete all existing mappings for this AEP
+//	    	int deleted = permitZoneMappingRepository.deleteByPermitHolder(holder);
+//
+//	    	log.info("Deleted {} mappings for AEP {}", deleted, request.getAepNumber());
+//
+//	    	permitZoneMappingRepository.flush();
+//	    	log.info("Deleted existing zone mappings for AEP: {}", request.getAepNumber());
+//
+//	        // insert new mappings from request
+//	        for (AEPTerminalRequestDTO terminalDTO : request.getTerminals()) {
+//	            MasterTerminal terminal = terminalRepository
+//	                    .findByTerminalCode(terminalDTO.getTerminal())
+//	                    .orElseThrow(() -> new ResourceNotFoundException(
+//	                            ErrorCodes.TERMINAL_NOT_FOUND,
+//	                            "Terminal not found with code: " + terminalDTO.getTerminal()));
+//
+//	            if (CollectionUtils.isEmpty(terminalDTO.getZones())) continue;
+//
+//	            for (AEPZoneRequestDTO zoneDTO : terminalDTO.getZones()) {
+//	                MasterZone zone = zoneRepository
+//	                        .findByZoneCodeAndTerminal_TerminalId(
+//	                                zoneDTO.getZone(),
+//	                                terminal.getTerminalId())
+//	                        .orElseThrow(() -> new ResourceNotFoundException(
+//	                                ErrorCodes.ZONE_NOT_FOUND,
+//	                                "Zone not found with code: " + zoneDTO.getZone()
+//	                                        + " under terminal: " + terminalDTO.getTerminal()));
+//
+//	                PermitZoneMapping mapping = PermitZoneMapping.builder()
+//	                        .permitHolder(holder)
+//	                        .zone(zone)
+//	                        .deviceIds(zoneDTO.getDeviceId())     //shall we check duplicate/formating issue?
+//	                        .build();
+//	                permitZoneMappingRepository.save(mapping);
+//	                log.info("Zone mapping added: AEP {} → Zone {}",
+//	                        request.getAepNumber(), zone.getZoneCode());
+//	            }
+//	        }
+//	    }
+//
+//	    // VALIDATIONS 
+//	    private void validateForAdd(AEPSyncRequestDTO request) {
+//	    	log.info("[AEPTransactionalService] Came to Validations ADD");
+//	        List<String> errors = new ArrayList<>();
+//	        if (!StringUtils.hasText(request.getAepType())) {
+//	            errors.add("AEP Type is required for ADD");
+//	        }
+//	        if (!StringUtils.hasText(request.getUserId())) {
+//	            errors.add("User ID is required for ADD");
+//	        }
+//	        if (!StringUtils.hasText(request.getStatus())) {
+//	            errors.add("Status is required for ADD");
+//	        }
+//	        if (request.getValidityFrom() == null) {
+//	            errors.add("Validity from date is required for ADD");
+//	        }
+//	        if (request.getValidityTo() == null) {
+//	            errors.add("Validity to date is required for ADD");
+//	        }
+//	        if (!StringUtils.hasText(request.getFaceEmbeddings())) {
+//	            errors.add("Face embeddings are required for ADD");
+//	        }
+//	        if (!StringUtils.hasText(request.getAirport())) {
+//	            errors.add("Airport Code is required for ADD");
+//	        }
+//	        if (CollectionUtils.isEmpty(request.getTerminals())) {
+//	            errors.add("Terminals are required for ADD");
+//	        }
+//	        if (!errors.isEmpty()) {
+//	            throw new BadRequestException(ErrorCodes.REQUEST_VALIDATION_ERROR, String.join("; ", errors));
+//	        }
+//	    }
+//
+//	    private void validateForUpdate(AEPSyncRequestDTO request) {
+//	    	log.info("[AEPTransactionalService] Came to Validations UPDATE");
+//	        List<String> errors = new ArrayList<>();
+//
+//	        if (!StringUtils.hasText(request.getStatus())) {
+//	            errors.add("AEP status is required for UPDATE");
+//	        }
+//	        if (request.getValidityFrom() == null) {
+//	            errors.add("Validity from date is required for UPDATE");
+//	        }
+//	        if (request.getValidityTo() == null) {
+//	            errors.add("Validity to date is required for UPDATE");
+//	        }
+//	        if (!errors.isEmpty()) {
+//	            throw new BadRequestException(ErrorCodes.REQUEST_VALIDATION_ERROR, String.join("; ", errors));
+//	        }
+//	    }
+//
+//	    private void applyOptionalFields(PermitHolder holder, AEPSyncRequestDTO request) {
+//	    	
+//	    	log.info("[AEPTransactionalService] Came to update other fields");
+//	    	 if (StringUtils.hasText(request.getAepName())) {
+//	    	        holder.setAepName(request.getAepName().trim());
+//	    	    }
+//
+//	    	    if (StringUtils.hasText(request.getAepDesignation())) {
+//	    	        holder.setAepDesignation(request.getAepDesignation().trim());
+//	    	    }
+//
+//	    	    if (StringUtils.hasText(request.getAirport())) {
+//	    	        holder.setAirportCode(request.getAirport().trim());
+//	    	    }
+//
+//	    	    if (StringUtils.hasText(request.getAepGender())) {
+//	    	        holder.setAepGender(
+//	    	            Gender.fromValue(request.getAepGender().trim())
+//	    	        );
+//	    	    }
+//
+//	    	    if (StringUtils.hasText(request.getAepType())) {
+//	    	        holder.setAepType(
+//	    	            AEPType.valueOf(request.getAepType().trim())
+//	    	        );
+//	    	    }
+//	    	    if (StringUtils.hasText(request.getUserId())) {
+//	    	        holder.setAirportCode(request.getUserId().trim());
+//	    	    }
+////	        if (StringUtils.hasText(request.getHolderName())) {
+////	            holder.setHolderName(request.getHolderName());
+////	        }
+////	        if (StringUtils.hasText(request.getEntityName())) {
+////	            holder.setEntityName(request.getEntityName());
+////	        }
+////	        if (StringUtils.hasText(request.getNationality())) {
+////	            holder.setNationality(request.getNationality());
+////	        }
+////	        if (StringUtils.hasText(request.getEmploymentType())) {
+////	            try {
+////	                holder.setEmploymentType(EmploymentType.valueOf(
+////	                        request.getEmploymentType().toUpperCase()));
+////	            } catch (IllegalArgumentException e) {
+////	                throw new BadRequestException(
+////	                        "INVALID_EMPLOYMENT_TYPE",
+////	                        "Invalid employmentType: " + request.getEmploymentType()
+////	                                + ". Allowed: PERMANENT, CONTRACT, TEMPORARY, VISITOR");
+////	            }
+////	        }
+//
+//	    }
+//
+//	    private PermitHolderStatus resolveStatus(String aepStatus) {
+//	        try {
+//	            return PermitHolderStatus.valueOf(aepStatus.toUpperCase());
+//	        } catch (IllegalArgumentException e) {
+//	            throw new BadRequestException(
+//	                    ErrorCodes.INVALID_AEP_STATUS,
+//	                    "Invalid aepStatus: " + aepStatus
+//	                            + ". Allowed: ACTIVE, REVOKE, SUSPEND");
+//	        }
+//	    }
+//
+//}

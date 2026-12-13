@@ -1,0 +1,55 @@
+//package com.dgca.bcas.controller;
+//
+//import java.util.Map;
+//
+//import org.springframework.web.bind.annotation.PostMapping;
+//import org.springframework.web.bind.annotation.RequestBody;
+//import org.springframework.web.bind.annotation.RequestMapping;
+//import org.springframework.web.bind.annotation.RestController;
+//
+//import com.dgca.bcas.security.AesEncryptionService;
+//
+//import lombok.RequiredArgsConstructor;
+//
+//@RestController
+//@RequestMapping("/test")
+//@RequiredArgsConstructor
+//public class EncryptionTestController {
+//
+//    private final AesEncryptionService aesEncryptionService;
+//
+//    @PostMapping("/encrypt")
+//    public Map<String, String> encrypt(@RequestBody String payload) {
+//
+//        String encrypted = aesEncryptionService.encrypt(payload);
+//
+//        return Map.of(
+//                "plainText", payload,
+//                "encrypted", encrypted
+//        );
+//    }
+//
+//    @PostMapping("/decrypt")
+//    public Map<String, String> decrypt(@RequestBody String encrypted) {
+//
+//        String decrypted = aesEncryptionService.decrypt(encrypted);
+//
+//        return Map.of(
+//                "encrypted", encrypted,
+//                "decrypted", decrypted
+//        );
+//    }
+//    @PostMapping("/encryptWithKey")
+//    public Map<String, String> encryptWithSecretKey(@RequestBody String payload) {
+//
+//    	String aesTransportKey = "M9WYTl8WLXy8Y0+3tcHsxIb9OGqFlBpuInVUClHDuQo=";
+//    	String encrypted = aesEncryptionService.encryptWithKey(
+//    			payload,
+//    	        aesTransportKey
+//    	);
+//        return Map.of(
+//                "plainText", payload,
+//                "encrypted", encrypted
+//        );
+//    }
+//}

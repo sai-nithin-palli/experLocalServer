@@ -1,0 +1,14 @@
+//package com.dgca.bcas.repository;
+//
+//import java.util.Optional;
+//import java.util.UUID;
+//
+//import org.springframework.data.jpa.repository.JpaRepository;
+//
+//import com.dgca.bcas.entity.biometric.FaceTemplate;
+//import com.dgca.bcas.entity.permit.PermitHolder;
+//
+//public interface FaceTemplateRepository extends JpaRepository<FaceTemplate, UUID> {
+//	
+//	Optional<FaceTemplate> findByHolder(PermitHolder holder);
+//}

@@ -1,0 +1,271 @@
+package com.dgca.bcas.scheduler;
+
+import java.time.LocalDateTime;
+import java.util.List;
+
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.ResponseEntity;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Component;
+import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.web.client.HttpServerErrorException;
+import org.springframework.web.client.ResourceAccessException;
+import org.springframework.web.client.RestTemplate;
+
+import com.dgca.bcas.dto.request.UpdateDeviceStatusCentralRequest;
+import com.dgca.bcas.dto.request.UpdateDeviceStatusRequestDTO;
+import com.dgca.bcas.dto.response.UpdateDeviceStatusResponseDTO;
+import com.dgca.bcas.entity.sync.SyncInboxDevice;
+import com.dgca.bcas.entity.sync.SyncOutboxCentral;
+import com.dgca.bcas.enums.KeySource;
+import com.dgca.bcas.enums.ProcessingStatus;
+import com.dgca.bcas.exception.CentralServerUnavailableException;
+import com.dgca.bcas.security.SignedRestClient;
+import com.dgca.bcas.service.SyncIngestionService;
+import com.dgca.bcas.service.UpdateDeviceStatusSchedulerService;
+import com.fasterxml.jackson.databind.ObjectMapper;
+
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+
+@Component
+@RequiredArgsConstructor
+@Slf4j
+public class UpdateDeviceStatusScheduler 
+{
+    private final UpdateDeviceStatusSchedulerService schedulerService;
+    private final RestTemplate restTemplate;
+    private final ObjectMapper objectMapper;
+    private final SyncIngestionService syncIngestionService;
+    private final SignedRestClient signedRestClient;
+
+    @Value("${central.server.update-device-status.url}")
+    private String updateDeviceStatusUrl;
+
+    private static final String UPDATE_AEP_DEVICE_SYNC_STATUS = "UPDATE_AEP_DEVICE_SYNC_STATUS";
+    private static final String SOURCE_SCHEDULER = "UpdateDeviceStatusScheduler";
+    
+
+    @Scheduled(fixedDelayString = "${update.device.status.sync.delay}")
+    public void scheduleUpdateDeviceStatusSync() 
+    {
+        log.info("[UpdateDeviceStatusScheduler] Triggered at {}", LocalDateTime.now());
+
+        LocalDateTime schedulerStartTime = LocalDateTime.now();
+
+        try {
+            processReceivedRecords(schedulerStartTime);
+        } catch (CentralServerUnavailableException ex) {
+
+            log.warn("[UpdateDeviceStatusScheduler] Central server unavailable during RECEIVED phase. Skipping FAILED retry phase.");
+
+            return;
+        }
+
+        try {
+            processFailedRecords(schedulerStartTime);
+        } catch (CentralServerUnavailableException ex) {
+
+            log.warn("[UpdateDeviceStatusScheduler] Central server unavailable during FAILED retry phase.");
+        }
+
+        log.info("[UpdateDeviceStatusScheduler] Execution finished at {}", LocalDateTime.now());
+    }
+
+    private void processReceivedRecords(LocalDateTime cutoff) {
+
+        log.info("[UpdateDeviceStatusScheduler] Processing RECEIVED records");
+
+        List<SyncInboxDevice> batch =
+                schedulerService.fetchByStatus(
+                        ProcessingStatus.RECEIVED,
+                        cutoff,
+                        UPDATE_AEP_DEVICE_SYNC_STATUS);
+
+        while (!batch.isEmpty()) {
+
+            log.info("[UpdateDeviceStatusScheduler] Processing batch of {} records", batch.size());
+
+            for (SyncInboxDevice inbox : batch) {
+                processInboxRecord(inbox);
+            }
+
+            batch = schedulerService.fetchByStatus(
+                    ProcessingStatus.RECEIVED,
+                    cutoff,
+                    UPDATE_AEP_DEVICE_SYNC_STATUS);
+        }
+
+        log.info("[UpdateDeviceStatusScheduler] RECEIVED phase completed.");
+    }
+
+    private void processFailedRecords(LocalDateTime cutoff) {
+
+        log.info("[UpdateDeviceStatusScheduler] Processing FAILED records");
+
+        List<SyncInboxDevice> batch =
+                schedulerService.fetchByStatus(
+                        ProcessingStatus.FAILED,
+                        cutoff,
+                        UPDATE_AEP_DEVICE_SYNC_STATUS);
+
+        if (batch.isEmpty()) {
+
+            log.info("[UpdateDeviceStatusScheduler] No FAILED records found.");
+
+            return;
+        }
+
+        log.info("[UpdateDeviceStatusScheduler] Retrying {} FAILED records", batch.size());
+
+        for (SyncInboxDevice inbox : batch) {
+            processInboxRecord(inbox);
+        }
+
+        log.info("[UpdateDeviceStatusScheduler] FAILED retry completed.");
+    }
+    private void processInboxRecord(SyncInboxDevice inbox) {
+
+        log.info("[UpdateDeviceStatusScheduler] Processing SyncId={}", inbox.getSyncId());
+
+        SyncOutboxCentral outbox = null;
+
+        try {
+
+            UpdateDeviceStatusRequestDTO payload =
+                    objectMapper.treeToValue(
+                            inbox.getPayload().getPayloadData(),
+                            UpdateDeviceStatusRequestDTO.class);
+
+            outbox = schedulerService.createOutboxEntry(
+                    inbox,
+                    SOURCE_SCHEDULER);
+
+            UpdateDeviceStatusCentralRequest request =
+                    UpdateDeviceStatusCentralRequest.builder()
+                            .syncId(inbox.getSyncId())
+                            .payload(payload)
+                            .build();
+
+            UpdateDeviceStatusResponseDTO response =
+                    pushToCentralServer(request, outbox);
+
+            schedulerService.handleCentralResponse(
+                    inbox,
+                    outbox,
+                    response,
+                    SOURCE_SCHEDULER);
+
+        } catch (CentralServerUnavailableException ex) {
+
+            log.error("[UpdateDeviceStatusScheduler] Server unavailable for SyncId={}. Stopping run.",
+                    inbox.getSyncId(), ex);
+
+            if (outbox != null) {
+                syncIngestionService.markCentralOutboxFailed(
+                        outbox.getSyncId(),
+                        ex.getMessage());
+            }
+
+            throw ex;
+
+        } catch (Exception ex) {
+
+            log.error("[UpdateDeviceStatusScheduler] Permanent failure for SyncId={}. Marking FAILED and continuing.",
+                    inbox.getSyncId(), ex);
+
+            if (outbox != null) {
+                syncIngestionService.markCentralOutboxFailed(
+                        outbox.getSyncId(),
+                        ex.getMessage());
+            }
+
+            schedulerService.markInboxFailed(
+                    inbox.getSyncId(),
+                    ex.getMessage());
+        }
+    }
+
+    private UpdateDeviceStatusResponseDTO pushToCentralServer(
+            UpdateDeviceStatusCentralRequest req, SyncOutboxCentral outbox) {
+
+        try {
+
+//            HttpHeaders headers = new HttpHeaders();
+//            headers.setContentType(MediaType.APPLICATION_JSON);
+//
+//            HttpEntity<UpdateDeviceStatusRequestDTO> request =
+//                    new HttpEntity<>(req.getPayload(), headers);
+//
+//            ResponseEntity<UpdateDeviceStatusResponseDTO> response =
+//                    restTemplate.exchange(
+//                            updateDeviceStatusUrl,
+//                            HttpMethod.POST,
+//                            request,
+//                            UpdateDeviceStatusResponseDTO.class);
+        	
+            ResponseEntity<UpdateDeviceStatusResponseDTO> response = signedRestClient.post(
+            		updateDeviceStatusUrl,
+                    req.getPayload(),
+                    UpdateDeviceStatusResponseDTO.class,
+                    KeySource.CENTRAL,
+                    outbox.getSecretKeyVersion());
+
+            if (response.getBody() == null) {
+
+                log.error("[UpdateDeviceStatusScheduler] Central server returned null response.");
+
+                throw new CentralServerUnavailableException(
+                        "Central server returned null response for SyncId="
+                                + req.getSyncId());
+            }
+
+            return response.getBody();
+
+        } catch (HttpClientErrorException ex) {
+
+            log.error("[UpdateDeviceStatusScheduler] Central server rejected request (4xx) SyncId={} status={} body={}",
+                    req.getSyncId(),
+                    ex.getStatusCode(),
+                    ex.getResponseBodyAsString());
+
+            throw new IllegalStateException(
+                    "Central server rejected request: " + ex.getStatusCode(),
+                    ex);
+
+        } catch (HttpServerErrorException ex) {
+
+            log.error("[UpdateDeviceStatusScheduler] Central server error (5xx) SyncId={} status={}",
+                    req.getSyncId(),
+                    ex.getStatusCode());
+
+            throw new CentralServerUnavailableException(
+                    "Central server 5xx error: " + ex.getStatusCode(),
+                    ex);
+
+        } catch (ResourceAccessException ex) {
+
+            log.error("[UpdateDeviceStatusScheduler] Could not reach central server SyncId={}",
+                    req.getSyncId(),
+                    ex);
+
+            throw new CentralServerUnavailableException(
+                    "Central server unreachable: " + ex.getMessage(),
+                    ex);
+
+        } catch (CentralServerUnavailableException ex) {
+
+            throw ex;
+
+        } catch (Exception ex) {
+
+            log.error("[UpdateDeviceStatusScheduler] Unexpected error during push SyncId={}",
+                    req.getSyncId(),
+                    ex);
+
+            throw new CentralServerUnavailableException(
+                    "Unexpected sync error: " + ex.getMessage(),
+                    ex);
+        }
+    }
+}

@@ -1,0 +1,35 @@
+//package com.dgca.bcas.dto.request;
+//
+//import jakarta.validation.constraints.NotBlank;
+//import jakarta.validation.constraints.Pattern;
+//import jakarta.validation.constraints.Size;
+//import lombok.AllArgsConstructor;
+//import lombok.Data;
+//import lombok.NoArgsConstructor;
+//
+//@Data
+//@NoArgsConstructor
+//@AllArgsConstructor
+//public class ZoneRequestDTO {
+//
+//    @NotBlank(message = "Airport code is required")
+//    private String airportCode;
+//
+//    @NotBlank(message = "Terminal code is required")
+//    private String terminalCode;
+//
+//    @NotBlank(message = "Zone code is required")
+//    @Size(max = 10, message = "Zone code must not exceed 10 characters")
+//    private String zoneCode;
+//
+//    @NotBlank(message = "Zone name is required")
+//    @Size(max = 150, message = "Zone name must not exceed 150 characters")
+//    private String zoneName;
+//
+//    @NotBlank(message = "Status is required")
+//    @Pattern(regexp = "ACTIVE|INACTIVE", message = "Status must be ACTIVE or INACTIVE")
+//    private String status;
+//
+////    @Valid
+////    private List<GateRequestDTO> gates;
+//}

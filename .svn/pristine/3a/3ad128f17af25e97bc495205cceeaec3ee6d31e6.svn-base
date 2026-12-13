@@ -1,0 +1,24 @@
+//package com.dgca.bcas.repository;
+//
+//import java.util.List;
+//import java.util.Optional;
+//import java.util.UUID;
+//
+//import org.springframework.data.jpa.repository.JpaRepository;
+//
+//import com.dgca.bcas.entity.master.MasterGate;
+//
+//public interface MasterGateRepository extends JpaRepository<MasterGate, UUID> {
+//	
+//	Optional<MasterGate> findByZone_ZoneIdAndGateCode(UUID zoneId, String gateCode);
+//	
+////    List<MasterGate> findByZoneId(UUID zoneId);
+//
+////    @Modifying
+////    @Query("UPDATE Gate g SET g.status = 'INACTIVE' WHERE g.zone.id = :zoneId")
+////    void deactivateAllByZoneId(Long zoneId);
+////    
+//	Optional<MasterGate> findByGateCodeAndZone_ZoneId(String gateCode, UUID zoneId);
+//	
+//	List<MasterGate> findByZone_ZoneId(UUID zoneId);
+//}

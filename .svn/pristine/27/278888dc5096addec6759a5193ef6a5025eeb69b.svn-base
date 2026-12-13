@@ -1,0 +1,34 @@
+package com.dgca.bcas.dto.request;
+
+import jakarta.validation.constraints.NotBlank;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+@Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+public class UpdateDeviceStatusRequestDTO
+{
+	@NotBlank(message = "vendorId must not be blank")
+    private String vendorId;   
+
+ 	@NotBlank(message = "requestId must not be blank")
+    private String requestId;                   
+ 	
+ 	@NotBlank(message = "requestIdentifire must not be blank")
+    private String requestIdentifire;       
+ 	
+ 	@NotBlank(message = "serviceName must not be blank")
+    private String serviceName;       
+ 	
+ 	@NotBlank(message = "aepDeviceDetails must not be blank")
+    private String aepDeviceDetails; 
+
+//    @NotEmpty(message = "aepDeviceDetails list must not be null or empty")
+//    @Size(max = 100, message = "Maximum 100 fields allowed per request")
+//    private List<AepDeviceDetails> aepDeviceDetails ;
+
+}

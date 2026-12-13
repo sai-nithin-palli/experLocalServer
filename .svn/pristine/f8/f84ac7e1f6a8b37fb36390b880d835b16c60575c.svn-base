@@ -1,0 +1,19 @@
+package com.dgca.bcas.service;
+
+import org.jasypt.util.text.AES256TextEncryptor;
+
+public class EncryptPassword {
+
+    public static void main(String[] args) {
+
+        String masterKey = "MyMasterKey";
+
+        AES256TextEncryptor encryptor = new AES256TextEncryptor();
+        encryptor.setPassword(masterKey);
+
+        String encrypted = encryptor.encrypt("admin");
+
+        System.out.println("Encrypted Value:");
+        System.out.println(encrypted);
+    }
+}

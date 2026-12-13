@@ -1,0 +1,118 @@
+//package com.dgca.bcas.service;
+//
+//import java.util.ArrayList;
+//import java.util.List;
+//
+//import org.springframework.stereotype.Service;
+//
+//import com.dgca.bcas.dto.request.AEPSyncRequestDTO;
+//import com.dgca.bcas.dto.request.BulkAEPSyncRequestDTO;
+//import com.dgca.bcas.dto.response.AEPFailureDTO;
+//import com.dgca.bcas.dto.response.BulkAEPSyncResponseDTO;
+//import com.dgca.bcas.entity.sync.SyncInboxCentral;
+//import com.dgca.bcas.entity.sync.SyncPayloadStore;
+//import com.dgca.bcas.enums.StorageType;
+//import com.dgca.bcas.enums.SyncType;
+//import com.dgca.bcas.exception.BadRequestException;
+//import com.dgca.bcas.exception.ResourceNotFoundException;
+//import com.dgca.bcas.repository.SyncInboxCentralRepository;
+//import com.dgca.bcas.repository.SyncPayloadStoreRepository;
+//import com.fasterxml.jackson.databind.ObjectMapper;
+//
+//import lombok.RequiredArgsConstructor;
+//import lombok.extern.slf4j.Slf4j;
+//
+//@Slf4j
+//@Service
+//@RequiredArgsConstructor
+//public class BulkAEPSyncService {
+//
+//    private final AEPSyncService aepSyncService;
+//    private final SyncPayloadStoreRepository syncPayloadStoreRepository;
+//    private final SyncInboxCentralRepository syncInboxCentralRepository;
+//    private final ObjectMapper objectMapper;
+//
+//    /**
+//     * Each AEP is processed in its own transaction via REQUIRES_NEW in AEPSyncService.
+//     */
+//    public BulkAEPSyncResponseDTO syncBulkAEPData(BulkAEPSyncRequestDTO request) {
+//
+//        // saving entire bulk payload to sync_payload_store
+//        SyncPayloadStore payloadStore = SyncPayloadStore.builder()
+//                .payloadData(objectMapper.valueToTree(request))
+//                .build();
+//        payloadStore = syncPayloadStoreRepository.save(payloadStore);
+//        log.info("Bulk payload stored. Total AEPs: {}", request.getAepList().size());
+//
+//        // creating single inbox entry for entire bulk request
+//        SyncInboxCentral inboxEntry = SyncInboxCentral.builder()
+//                .source("CENTRAL")
+//                .payload(payloadStore)
+//                .syncType(SyncType.BULK)
+//                .isSynced(false)
+//                .processed(false)
+//                .build();
+//        inboxEntry = syncInboxCentralRepository.save(inboxEntry);
+//
+//        // process each AEP independently
+//        List<AEPFailureDTO> failures = new ArrayList<>();
+//        int successCount = 0;
+//
+//        for (AEPSyncRequestDTO aepRequest : request.getAepList()) {
+//            try {
+//                aepSyncService.processSingleAEP(aepRequest);
+//                successCount++;
+//                log.info("AEP processed successfully: {}", aepRequest.getAepNumber());
+//            } catch (BadRequestException ex) {
+//                log.warn("AEP processing failed: {} — {}", aepRequest.getAepNumber(), ex.getMessage());
+//                failures.add(AEPFailureDTO.builder()
+//                        .aepNumber(aepRequest.getAepNumber())
+//                        .errorCode(ex.getErrorCode())
+//                        .errorMessage(ex.getMessage())
+//                        .build());
+//            } catch (ResourceNotFoundException ex) {
+//                log.warn("AEP not found: {} — {}", aepRequest.getAepNumber(), ex.getMessage());
+//                failures.add(AEPFailureDTO.builder()
+//                        .aepNumber(aepRequest.getAepNumber())
+//                        .errorCode(ex.getErrorCode())
+//                        .errorMessage(ex.getMessage())
+//                        .build());
+//            } catch (Exception ex) {
+//                log.error("Unexpected error for AEP: {}", aepRequest.getAepNumber(), ex);
+//                failures.add(AEPFailureDTO.builder()
+//                        .aepNumber(aepRequest.getAepNumber())
+//                        .errorCode("INTERNAL_ERROR")
+//                        .errorMessage("Unexpected error occurred while processing AEP: "
+//                                + aepRequest.getAepNumber())
+//                        .build());
+//            }
+//        }
+//
+//        // inbox entry as processed
+//        inboxEntry.setProcessed(true);
+//        syncInboxCentralRepository.save(inboxEntry);
+//
+//        int total = request.getAepList().size();
+//        int failedCount = failures.size();
+//        String status = resolveStatus(successCount, failedCount, total);
+//
+//        log.info("Bulk AEP sync complete. Total: {}, Success: {}, Failed: {}",
+//                total, successCount, failedCount);
+//
+//        return BulkAEPSyncResponseDTO.builder()
+//                .status(status)
+//                .errorCode("")
+//                .errorMessage("")
+//                .total(total)
+//                .success(successCount)
+//                .failed(failedCount)
+//                .failures(failures.isEmpty() ? null : failures)
+//                .build();
+//    }
+//
+//    private String resolveStatus(int success, int failed, int total) {
+//        if (failed == 0) return "SUCCESS";
+//        if (success == 0) return "FAILURE";
+//        return "PARTIAL_SUCCESS";
+//    }
+//}

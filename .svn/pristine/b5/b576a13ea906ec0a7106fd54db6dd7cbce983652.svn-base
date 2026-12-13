@@ -1,0 +1,62 @@
+package com.dgca.bcas.controller;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RestController;
+
+import com.dgca.bcas.dto.request.BulkAEPSyncRequestDTO;
+import com.dgca.bcas.dto.response.BulkAEPSyncResponseDTO;
+import com.dgca.bcas.exception.BadRequestException;
+import com.dgca.bcas.service.AEPSyncService;
+
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+
+@RestController
+@RequiredArgsConstructor
+@Slf4j
+public class AEPSyncController {
+
+    private final AEPSyncService aepSyncService;
+
+//    @PostMapping("/syncAEPData")
+//    public ResponseEntity<ApiResponseDTO<Void>> syncAEPData(
+//            @Valid @RequestBody AEPSyncRequestDTO request) {
+//
+//        aepSyncService.syncAEPData(request);
+//        return ResponseEntity.ok(ApiResponseDTO.success());
+//    }
+
+    @PostMapping("/setBulkAEPData")
+    public ResponseEntity<BulkAEPSyncResponseDTO> syncBulkAEPData(
+            @Valid @RequestBody BulkAEPSyncRequestDTO request) {
+    	
+    	   try {
+    		   log.info("[AEPSyncController] Going to syncBulkAEP Data");
+    	        BulkAEPSyncResponseDTO response = aepSyncService.syncBulkAEPData(request);
+    	        return ResponseEntity.ok(response);
+
+    	    } catch (BadRequestException ex) {
+    	        BulkAEPSyncResponseDTO response = BulkAEPSyncResponseDTO.builder()
+    	                .requestId(request.getRequestId())
+    	                .status("FAILURE")
+    	                .errorCode(ex.getErrorCode())
+    	                .errorMessage(ex.getMessage())
+    	                .build();
+
+    	        return ResponseEntity
+    	                .status(HttpStatus.BAD_REQUEST)
+    	                .body(response);
+    	    }
+
+
+//        BulkAEPSyncResponseDTO response = aepSyncService.syncBulkAEPData(request);
+//        return ResponseEntity.ok(response);
+    	
+    }
+    
+    
+}

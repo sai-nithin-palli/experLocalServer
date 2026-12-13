@@ -1,0 +1,156 @@
+package com.dgca.bcas.service;
+
+import org.springframework.stereotype.Service;
+
+import com.dgca.bcas.constants.ErrorCodes;
+import com.dgca.bcas.dto.request.BulkAEPSyncRequestDTO;
+import com.dgca.bcas.dto.response.BulkAEPSyncResponseDTO;
+import com.dgca.bcas.entity.sync.SyncInboxCentral;
+import com.dgca.bcas.enums.SyncType;
+
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+
+@Slf4j
+@Service
+@RequiredArgsConstructor
+public class AEPSyncService {
+
+    private final SyncIngestionService syncIngestionService;
+//    private final AEPTransactionalService aepTransactionalService;
+    
+    private static final String AEP_SYNC = "AEP_SYNC";
+
+//    // SINGLE AEP API 
+//    public void syncAEPData(AEPSyncRequestDTO request) {
+//
+//    	SyncInboxCentral inboxEntry = null;
+//    	try {
+//	    	inboxEntry = syncIngestionService
+//	                .savePayloadAndInbox(request, SyncType.SINGLE);
+//    		aepTransactionalService.processSingleAEP(request);
+//    		syncIngestionService.markProcessed(inboxEntry);
+//    	} catch (BadRequestException | ResourceNotFoundException ex) {
+//    		 markInboxFailure(inboxEntry, ex.getMessage());
+//            // inboxEntry stays processed=false — request came in but failed
+//            log.error("AEP sync failed for: {} — {}", request.getAepNumber(), ex.getMessage());
+//            throw ex; // rethrow so GlobalExceptionHandler handles the response
+//        } catch (Exception ex) {
+//        	 markInboxFailure(inboxEntry, "Unexpected Internal Error Occured.");
+//            log.error("Unexpected error during AEP sync for: {}", request.getAepNumber(), ex);
+//            throw ex;
+//        } 	
+//    }
+
+    // BULK AEP API
+    public BulkAEPSyncResponseDTO syncBulkAEPData(BulkAEPSyncRequestDTO request) {
+    	 log.info("[AEPSyncService] Came to syncBulkAEPData");
+    	
+//    	 if (request.getRecordCount() != null
+//    	            && !request.getRecordCount().equals(request.getAepList().size())) {
+//
+//    	        throw new BadRequestException(
+//    	                ErrorCodes.RECORD_COUNT_MISMATCH,
+//    	                "recordCount does not match number of AEP records");
+//    	    }
+
+    	SyncInboxCentral inboxEntry = null;
+
+//        List<AEPFailureDTO> failures = new ArrayList<>();
+//        List<String> successList = new ArrayList<>();
+//        int successCount = 0;
+        
+        try {
+//        	SyncType syncType = request.getAepList().size() == 1 ? SyncType.SINGLE : SyncType.BULK;
+        	inboxEntry = syncIngestionService
+        	        .savePayloadAndInbox(request, SyncType.BULK, request.getRequestId(), request.getVendorId(), AEP_SYNC);
+//        	log.info("[AEPSyncService] Going to process processBulkAEP");
+//	        for (AEPSyncRequestDTO aepRequest : request.getAepList()) {
+//            	boolean success = processBulkAEP(aepRequest, failures, successList);
+//                if (success) {
+//                    successCount++;
+//                } 
+//	       }
+	        log.info("[AEPSyncService] Completed process processBulkAEP");
+//        syncIngestionService.markProcessed(inboxEntry);
+        }  catch (Exception ex) {
+        	 log.error("Unexpected bulk sync failure", ex);
+	       	 markInboxFailure(inboxEntry, "Unexpected Internal Error Occured.");
+	         throw ex;         // Re throw so GlobalExceptionHandler returns proper API error response.(if success should be returned remove this )
+	         //If processing is done but processed is not updated in that case also failure is returned.
+     }
+//	    int total = request.getAepList().size();
+//	    int failedCount = failures.size();
+        return BulkAEPSyncResponseDTO.builder()
+        		.requestId(request.getRequestId())
+                .status("SUCCESS")
+                .errorCode(ErrorCodes.REST_API_SUCCESS)
+                .errorMessage("")
+//                .total(total)
+//                .success(successCount)
+//                .failed(failedCount)
+//                .failures(failures.isEmpty() ? null : failures)
+//                .successList(successList)
+                .build();
+    }
+    
+//    private boolean processBulkAEP(AEPSyncRequestDTO aepRequest, List<AEPFailureDTO> failures, List<String> successList) {
+//    	
+//    	log.info("[AEPSyncService] Came to processBulkAEP");
+//    	if (aepRequest.getAepNumber() != null) {
+//            aepRequest.setAepNumber(aepRequest.getAepNumber().trim());
+//        }
+//
+//        try {
+//        	aepTransactionalService.processSingleAEP(aepRequest);
+//            String aepNumber = aepRequest.getAepNumber() != null
+//                    ? aepRequest.getAepNumber().trim()
+//                    : null;
+//
+//            successList.add(aepNumber);
+//            log.info("[AEPSyncService] AEP processed successfully: {}", aepRequest.getAepNumber());
+//            return true;
+//        } catch (BadRequestException ex) {
+//            log.error("[AEPSyncService] AEP processing failed: {} — {}", aepRequest.getAepNumber(), ex.getMessage());
+//            failures.add(AEPFailureDTO.builder()
+//                    .aepNumber(aepRequest.getAepNumber())
+//                    .errorCode(ex.getErrorCode())
+//                    .errorMessage(ex.getMessage())
+//                    .build());
+//        } catch (ResourceNotFoundException ex) {
+//            log.error("[AEPSyncService] AEP not found: {} — {}", aepRequest.getAepNumber(), ex.getMessage());
+//            failures.add(AEPFailureDTO.builder()
+//                    .aepNumber(aepRequest.getAepNumber())
+//                    .errorCode(ex.getErrorCode())
+//                    .errorMessage(ex.getMessage())
+//                    .build());
+//        } catch (Exception ex) {
+//            log.error("[AEPSyncService] Unexpected error for AEP: {}", aepRequest.getAepNumber(), ex);
+//            failures.add(AEPFailureDTO.builder()
+//                    .aepNumber(aepRequest.getAepNumber())
+//                    .errorCode(ErrorCodes.INTERNAL_PROCESSING_ERROR)
+//                    .errorMessage("Unexpected error occurred while processing AEP")
+//                    .build());
+//        }
+//        return false;
+//    }
+    
+    private void markInboxFailure(SyncInboxCentral inboxEntry, String failureReason) {
+
+        if (inboxEntry == null) {
+            log.error("Inbox entry is null. Failure reason: {}",
+                    failureReason);
+            return;
+        }
+        
+        try {
+            syncIngestionService.markFailed(inboxEntry, failureReason);
+
+        } catch (Exception ex) {
+            log.error("Failed to update inbox failure status. SyncId: {}",
+                    inboxEntry.getSyncId(),
+                    ex);
+        }
+    }
+    
+}

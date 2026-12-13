@@ -1,0 +1,250 @@
+package com.dgca.bcas.security;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.security.PublicKey;
+import java.security.Signature;
+import java.util.Base64;
+import java.util.Optional;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.annotation.Order;
+import org.springframework.stereotype.Component;
+import org.springframework.web.filter.OncePerRequestFilter;
+
+import com.dgca.bcas.enums.KeySource;
+import com.dgca.bcas.exception.ResourceNotFoundException;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.ObjectWriter;
+
+import jakarta.servlet.FilterChain;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+
+@Component
+@Order(1)
+public class SignatureVerificationFilter extends OncePerRequestFilter {
+
+    private static final Logger logger = LoggerFactory.getLogger(SignatureVerificationFilter.class);
+    
+    private final KeyManagementService keyManagementService;
+    private final SyncEndpointSourceResolver sourceResolver;
+    private final ObjectMapper objectMapper;
+    private final ObjectWriter canonicalJsonWriter;
+    
+    @Value("${signature.algorithm:SHA256withRSA}")
+    private String signingAlg;
+
+    public SignatureVerificationFilter(
+            KeyManagementService keyManagementService,
+            SyncEndpointSourceResolver sourceResolver,
+            ObjectMapper objectMapper,
+            @Qualifier("canonicalJsonWriter")
+            ObjectWriter canonicalJsonWriter) {
+
+        this.keyManagementService = keyManagementService;
+        this.sourceResolver = sourceResolver;
+        this.objectMapper = objectMapper;
+        this.canonicalJsonWriter = canonicalJsonWriter;
+    }
+
+    @Override
+    protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
+            throws ServletException, IOException {
+
+        String servletPath = request.getServletPath();
+        Optional<KeySource> sourceOpt = sourceResolver.resolve(servletPath);
+
+        if (sourceOpt.isEmpty()) {
+        	 logger.warn("No such path={} exisits", servletPath);
+        	 filterChain.doFilter(request, response);
+            return;
+        }
+
+        KeySource source = sourceOpt.get();
+
+        CachedBodyHttpServletRequest wrapped = new CachedBodyHttpServletRequest(request);
+
+        String keyVersionHeader = wrapped.getHeader("X-Key-Version");
+        String signingAlgorithm = wrapped.getHeader("X-Signing-Algorithm");
+        String signatureHeader = wrapped.getHeader("X-Signature");
+        String vendorCodeHeader = wrapped.getHeader("X-Vendor-Code");
+
+        if (signatureHeader == null || signatureHeader.isEmpty()) {
+            logger.warn("Missing X-Signature header, path={}", servletPath);
+            response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Missing X-Signature header");
+            return;
+        }
+
+        if (keyVersionHeader == null || keyVersionHeader.isEmpty()) {
+            logger.warn("Missing X-Key-Version header, path={}", servletPath);
+            response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Missing X-Key-Version header");
+            return;
+        }
+
+        if (source == KeySource.VENDOR && (vendorCodeHeader == null || vendorCodeHeader.isBlank())) {
+            logger.warn("Missing X-Vendor-Code header for vendor endpoint, path={}", servletPath);
+            response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Missing X-Vendor-Code header");
+            return;
+        }
+
+        String keyVersion = keyVersionHeader;
+
+        byte[] body = wrapped.getCachedBody();
+
+//        logger.info("========== REQUEST BODY ==========");
+//        logger.info("Body={}", new String(body, java.nio.charset.StandardCharsets.UTF_8));
+//        logger.info("Body(Base64)={}",
+//                Base64.getEncoder().encodeToString(body));
+//        
+//        logger.info("========== Signature Filter ==========");
+//        logger.info("Path={}, Source={}, VendorCode={}, KeyVersion={}, Algorithm={}",
+//                servletPath, source, vendorCodeHeader, keyVersion, signingAlgorithm);
+
+        try {
+            PublicKey publicKey = keyManagementService.getVerificationPublicKey(source, vendorCodeHeader, keyVersion);
+//            logger.info("Loaded Public Key(Base64)={}", Base64.getEncoder().encodeToString(publicKey.getEncoded()));
+            
+            if (signingAlgorithm == null || signingAlgorithm.isBlank()) {
+                signingAlgorithm = signingAlg;
+            }
+
+            if (!signingAlg.equalsIgnoreCase(signingAlgorithm)) {
+                response.sendError(
+                        HttpServletResponse.SC_BAD_REQUEST,"Unsupported signing algorithm");
+                return;
+            }
+            
+
+//            Signature sig = Signature.getInstance(signingAlgorithm);
+//            sig.initVerify(publicKey);
+//            sig.update(body);
+            byte[] verificationBytes = resolveVerificationBytes(source, body);
+
+            Signature sig = Signature.getInstance(signingAlgorithm);
+            sig.initVerify(publicKey);
+            sig.update(verificationBytes);
+//            logger.info("Received Signature={}", signatureHeader);
+            
+            byte[] receivedSignature = Base64.getDecoder().decode(signatureHeader);
+
+            logger.info("Received Signature Byte Length={}",
+                    receivedSignature.length);
+
+            boolean ok = sig.verify(receivedSignature);
+
+            logger.info("Signature Verification Result={}", ok);
+
+            if (!ok) {
+                logger.warn("Signature verification failed, Source={}, VendorCode={}, KeyVersion={}",
+                        source, vendorCodeHeader, keyVersion);
+                response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Invalid signature");
+                return;
+            }
+
+            logger.info("Signature verified successfully, Source={}, VendorCode={}", source, vendorCodeHeader);
+
+        } catch (ResourceNotFoundException ex) {
+            logger.warn("No matching key found: {}", ex.getMessage());
+            response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Unknown key");
+            return;
+        } catch (Exception e) {
+            logger.error("Error verifying signature", e);
+            response.sendError(HttpServletResponse.SC_INTERNAL_SERVER_ERROR, "Error verifying signature");
+            return;
+        }
+
+        filterChain.doFilter(wrapped, response);
+    }
+    
+    private byte[] resolveVerificationBytes(KeySource source, byte[] rawBody) throws IOException {
+
+        return switch (source) {
+            case VENDOR -> rawBody;
+
+            case CENTRAL -> {
+                Object parsedPayload = objectMapper.readValue(rawBody, Object.class);
+                String canonicalJson = canonicalJsonWriter.writeValueAsString(parsedPayload);
+                yield canonicalJson.getBytes(StandardCharsets.UTF_8);
+            }
+
+            default -> throw new IllegalArgumentException(
+                    "Unsupported signature source: " + source
+            );
+        };
+    }
+    
+}
+
+//    private final PublicKeyLoader publicKeyLoader;
+//
+//    public SignatureVerificationFilter(PublicKeyLoader publicKeyLoader) {
+//        this.publicKeyLoader = publicKeyLoader;
+//    }
+//
+//    @Override
+//    protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
+//            throws ServletException, IOException {
+//
+////        ContentCachingRequestWrapper wrapped = new ContentCachingRequestWrapper(request);
+//
+//		CachedBodyHttpServletRequest wrapped =
+//		        new CachedBodyHttpServletRequest(request);
+//
+//        String keyId = wrapped.getHeader("KeyId");
+//        String keyVersion = wrapped.getHeader("X-Key-Version");
+//        String signingAlgorithm = wrapped.getHeader("X-Signing-Algorithm");
+//        String signatureHeader = wrapped.getHeader("X-Signature");
+//
+//        if (signatureHeader == null || signatureHeader.isEmpty()) {
+//            logger.warn("Missing Signature header");
+//            response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Missing Signature header");
+//            return;
+//        }
+//
+////        byte[] body = StreamUtils.copyToByteArray(wrapped.getInputStream());
+//        byte[] body = wrapped.getCachedBody();
+//        
+//        logger.info("========== Signature Filter ==========");
+//        logger.info("KeyId={}", keyId);
+//        logger.info("KeyVersion={}", keyVersion);
+//        logger.info("Algorithm={}", signingAlgorithm);
+//        logger.info("Body={}", new String(body, StandardCharsets.UTF_8));
+//        
+//        try {
+//            PublicKey publicKey = publicKeyLoader.getPublicKey();
+//            if (publicKey == null) {
+//                logger.warn("Public key not configured or failed to load");
+//                response.sendError(HttpServletResponse.SC_INTERNAL_SERVER_ERROR, "Public key not configured");
+//                return;
+//            }
+//
+//            if (signingAlgorithm == null || signingAlgorithm.isEmpty()) {
+//                signingAlgorithm = "SHA256withRSA";
+//            }
+//
+//            java.security.Signature sig = java.security.Signature.getInstance(signingAlgorithm);
+//            sig.initVerify(publicKey);
+//            sig.update(body);
+//            boolean ok = sig.verify(Base64.getDecoder().decode(signatureHeader));
+//
+//            if (!ok) {
+//                logger.warn("Signature verification failed for KeyId={}, KeyVersion={}", keyId, keyVersion);
+//                response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Invalid signature");
+//                return;
+//            }
+//            logger.info("Signature Verified Successfully");
+//            
+//        } catch (Exception e) {
+//            logger.error("Error verifying signature", e);
+//            response.sendError(HttpServletResponse.SC_INTERNAL_SERVER_ERROR, "Error verifying signature");
+//            return;
+//        }
+//
+//        filterChain.doFilter(wrapped, response);
+//    }
+

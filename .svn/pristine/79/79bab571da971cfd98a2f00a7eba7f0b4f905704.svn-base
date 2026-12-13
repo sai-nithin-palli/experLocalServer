@@ -1,0 +1,32 @@
+//package com.dgca.bcas.dto.request;
+//
+//import java.time.LocalDateTime;
+//
+//import com.fasterxml.jackson.annotation.JsonFormat;
+//
+//import jakarta.validation.constraints.Min;
+//import jakarta.validation.constraints.NotBlank;
+//import jakarta.validation.constraints.NotNull;
+//import lombok.Data;
+//
+//@Data
+//public class HeartBeatDetailsDTO {
+//
+//    @NotBlank(message = "App version is required")
+//    private String appVersion;
+//
+//    @NotNull(message = "Device time is required")
+//    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
+//    private LocalDateTime deviceTime;;
+//
+//    @NotBlank(message = "Device code is required")
+//    private String deviceCode;
+//
+//    @NotNull(message = "Transaction count is required")
+//    @Min(value = 0, message = "Transaction count cannot be negative")
+//    private Integer transactionCount;
+//
+//    @NotNull(message = "User count is required")
+//    @Min(value = 0, message = "User count cannot be negative")
+//    private Integer userCount;
+//}

@@ -1,0 +1,16 @@
+//package com.dgca.bcas.dto.response;
+//import lombok.AllArgsConstructor;
+//import lombok.Builder;
+//import lombok.Data;
+//import lombok.NoArgsConstructor;
+//
+//@Data
+//@Builder
+//@NoArgsConstructor
+//@AllArgsConstructor
+//public class FlaggedDTO 
+//{
+//    private String txnId;       
+//    private int index;          
+//    private String reason;      
+//}

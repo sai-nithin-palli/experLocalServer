@@ -1,0 +1,55 @@
+//package com.dgca.bcas.entity.biometric;
+//
+//import java.util.UUID;
+//
+//import com.dgca.bcas.audit.BaseEntity;
+//import com.dgca.bcas.entity.permit.PermitHolder;
+//
+//import jakarta.persistence.Column;
+//import jakarta.persistence.Entity;
+//import jakarta.persistence.FetchType;
+//import jakarta.persistence.GeneratedValue;
+//import jakarta.persistence.GenerationType;
+//import jakarta.persistence.Id;
+//import jakarta.persistence.JoinColumn;
+//import jakarta.persistence.Lob;
+//import jakarta.persistence.ManyToOne;
+//import jakarta.persistence.Table;
+//import lombok.AllArgsConstructor;
+//import lombok.Data;
+//import lombok.EqualsAndHashCode;
+//import lombok.NoArgsConstructor;
+//import lombok.experimental.SuperBuilder;
+//
+//@Entity
+//@Table(name = "face_template")
+//@Data
+//@SuperBuilder
+//@NoArgsConstructor
+//@AllArgsConstructor
+//@EqualsAndHashCode(callSuper = false)
+//public class FaceTemplate extends BaseEntity {
+//
+//    @Id
+//    @GeneratedValue(strategy = GenerationType.UUID)
+//    @Column(name = "template_id", nullable = false)
+//    private UUID templateId;
+//
+//    @ManyToOne(fetch = FetchType.LAZY)
+//    @JoinColumn(name = "holder_id")
+//    private PermitHolder holder;
+//
+//    @Column(name = "template_hash", length = 256)
+//    private String templateHash;
+//
+//    @Lob
+//    @Column(name = "encrypted_template")
+//    private byte[] encryptedTemplate;
+//
+//    @Column(name = "algorithm_version", length = 50)
+//    private String algorithmVersion;
+//    
+//    @Lob
+//    @Column(name = "aep_photo")
+//    private byte[] aepPhoto;       //Added aepPhoto
+//}

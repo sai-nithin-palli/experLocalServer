@@ -1,0 +1,229 @@
+package com.dgca.bcas.scheduler;
+
+import java.time.LocalDateTime;
+import java.util.List;
+
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.ResponseEntity;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Component;
+import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.web.client.HttpServerErrorException;
+import org.springframework.web.client.ResourceAccessException;
+import org.springframework.web.client.RestTemplate;
+
+import com.dgca.bcas.dto.request.AccessLogCentralRequest;
+import com.dgca.bcas.dto.request.AccessLogDTO;
+import com.dgca.bcas.dto.response.AccessLogCentralSyncResponse;
+import com.dgca.bcas.entity.sync.SyncAccessInboxDevice;
+import com.dgca.bcas.entity.sync.SyncAccessOutboxCentral;
+import com.dgca.bcas.enums.KeySource;
+import com.dgca.bcas.enums.ProcessingStatus;
+import com.dgca.bcas.exception.CentralServerUnavailableException;
+import com.dgca.bcas.security.SignedRestClient;
+import com.dgca.bcas.service.AccessLogService;
+import com.dgca.bcas.service.SyncIngestionService;
+import com.fasterxml.jackson.databind.ObjectMapper;
+
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+
+@Component
+@RequiredArgsConstructor
+@Slf4j
+public class AccessLogSyncScheduler 
+{
+    private final AccessLogService accessLogService;
+    private final ObjectMapper objectMapper;
+    private final SyncIngestionService syncIngestionService;
+    private final RestTemplate restTemplate;
+
+    private final SignedRestClient signedRestClient;
+
+    @Value("${central.server.access-log.url}")
+    private String centralLogSyncApi;
+    
+    private static final String ENTITY_ACCESS_LOG = "ACCESS_LOG_SYNC";
+    private static final String sourceScheduler = "AccessLogSyncScheduler";
+
+    @Scheduled(fixedDelayString = "${access.log.sync.delay}")
+    public void scheduleAccessLogSync() {
+
+        log.info("[AccessLogSyncScheduler] Triggered at {}", LocalDateTime.now());
+        LocalDateTime schedulerStartTime = LocalDateTime.now();
+        
+        try {
+            processReceivedRecords(schedulerStartTime);
+        } catch (CentralServerUnavailableException ex) {
+            log.warn("[AccessLogSyncScheduler] Central server unavailable during RECEIVED phase. " +
+                     "Skipping FAILED retry phase. Will retry next tick.");
+            return;
+        }
+
+        try {
+            processFailedRecords(schedulerStartTime);
+        } catch (CentralServerUnavailableException ex) {
+            log.warn("[AccessLogSyncScheduler] Central server unavailable during FAILED retry phase. " +
+                     "Will retry next tick.");
+        }
+
+        log.info("[AccessLogSyncScheduler] Execution finished at {}", LocalDateTime.now());
+    } 	
+    
+    
+    private void processReceivedRecords(LocalDateTime cutoff) {
+
+        List<SyncAccessInboxDevice> batch = accessLogService.fetchByStatus(
+                ProcessingStatus.RECEIVED, cutoff , ENTITY_ACCESS_LOG
+        );
+
+        while (!batch.isEmpty()) {
+            log.info("[AccessLogSyncScheduler] RECEIVED phase — processing batch of {} records.", batch.size());
+
+            for (SyncAccessInboxDevice inbox : batch) {
+                processInboxRecord(inbox);   // throws CentralServerUnavailableException → exits loop
+            }
+
+            batch = accessLogService.fetchByStatus(ProcessingStatus.RECEIVED, cutoff, ENTITY_ACCESS_LOG) ;
+        }
+
+        log.info("[AccessLogSyncScheduler] RECEIVED phase complete.");
+    }
+
+    private void processFailedRecords(LocalDateTime cutoff) {
+
+        List<SyncAccessInboxDevice> batch = accessLogService.fetchByStatus(
+                ProcessingStatus.FAILED, cutoff, ENTITY_ACCESS_LOG
+        );
+
+        if (batch.isEmpty()) {
+            log.info("[AccessLogSyncScheduler] FAILED retry phase — no records to retry.");
+            return;
+        }
+
+        log.info("[AccessLogSyncScheduler] FAILED retry phase — retrying batch of {} records.", batch.size());
+
+        for (SyncAccessInboxDevice inbox : batch) {
+            processInboxRecord(inbox);       // throws CentralServerUnavailableException → exits loop
+        }
+
+        log.info("[AccessLogSyncScheduler] FAILED retry phase complete.");
+    }
+
+    private void processInboxRecord(SyncAccessInboxDevice inbox) {
+
+    	SyncAccessOutboxCentral outbox = null;
+
+        try {
+            AccessLogDTO payload = objectMapper.treeToValue(
+                    inbox.getPayload().getPayloadData(),
+                    AccessLogDTO.class
+            );
+
+            outbox = accessLogService.createOutboxEntry(inbox,sourceScheduler);
+
+            AccessLogCentralRequest request = AccessLogCentralRequest.builder()
+                    .syncId(inbox.getSyncId())
+                    .payload(payload)
+                    .build();
+
+            AccessLogCentralSyncResponse response = pushToCentralServer(request, outbox);
+
+            accessLogService.handleCentralResponse(inbox, outbox, response, sourceScheduler);
+
+        } catch (CentralServerUnavailableException ex) {
+            // server is down. Mark outbox FAILED for audit, inbox unchanged.
+            log.error("[AccessLogSyncScheduler] Server unavailable for SyncId={}. Stopping run.",
+                    inbox.getSyncId(), ex);
+            if (outbox != null) {
+                syncIngestionService.markAccessCentralOutboxFailed(outbox.getSyncId(), ex.getMessage());
+            }
+            throw ex;   // propagates up to processReceivedRecords / processFailedRecords → stops run
+
+        } catch (Exception ex) {
+            // Permanent failure — bad data, deserialization error, 4xx
+            log.error("[AccessLogSyncScheduler] Permanent failure for SyncId={}. Marking FAILED and continuing.",
+                    inbox.getSyncId(), ex);
+            if (outbox != null) {
+                syncIngestionService.markAccessCentralOutboxFailed(outbox.getSyncId(), ex.getMessage());
+            }
+            accessLogService.markInboxFailed(inbox.getSyncId(), ex.getMessage());
+            // does NOT rethrow — continues to next record
+        }
+    }
+    
+    private AccessLogCentralSyncResponse pushToCentralServer(AccessLogCentralRequest req, SyncAccessOutboxCentral outbox) {
+        try {
+//            HttpHeaders headers = new HttpHeaders();
+//            headers.setContentType(MediaType.APPLICATION_JSON);
+//            String payloadJson = objectMapper.writeValueAsString(req.getPayload());
+//            HttpEntity<String> request = new HttpEntity<>(payloadJson, headers);
+//            HttpEntity<AccessLogDTO> request = new HttpEntity<>(req.getPayload(), headers);
+
+//            ResponseEntity<AccessLogCentralSyncResponse> response = restTemplate.exchange(
+//            		centralLogSyncApi,
+//                    HttpMethod.POST,
+//                    request,
+//                    AccessLogCentralSyncResponse.class
+//            );
+            ResponseEntity<AccessLogCentralSyncResponse> response = signedRestClient.post(
+                    centralLogSyncApi,
+                    req.getPayload(),
+                    AccessLogCentralSyncResponse.class,
+                    KeySource.CENTRAL,
+                    outbox.getSecretKeyVersion());
+//                    outbox.getIv());
+
+            if (response.getBody() == null) {
+                log.error("[AccessLogSyncScheduler] Central server returned null response. Will retry next tick.");
+                throw new CentralServerUnavailableException("Central server returned null response for SyncId=" + req.getSyncId());
+            }
+            log.info("[AccessLogSyncScheduler] Signed request is sent successfully and received the response.");
+
+            return response.getBody();
+
+        } catch (HttpClientErrorException ex) {
+        	log.error("[AccessLogSyncScheduler] Central server rejected request (4xx) SyncId={} status={} body={}",
+                    req.getSyncId(), ex.getStatusCode(), ex.getResponseBodyAsString());
+            throw new IllegalStateException("Central server rejected request: " + ex.getStatusCode(), ex);
+
+        } catch (HttpServerErrorException ex) {
+        	log.error("[AccessLogSyncScheduler] Central server error (5xx) SyncId={} status={}",req.getSyncId(), ex.getStatusCode());
+            throw new CentralServerUnavailableException("Central server 5xx error: " + ex.getStatusCode(), ex);
+
+        } catch (ResourceAccessException ex) {
+            log.error("[AccessLogSyncScheduler] Could not reach central server SyncId={}", req.getSyncId(), ex);
+            throw new CentralServerUnavailableException("Central server unreachable: " + ex.getMessage(), ex);
+        } catch (CentralServerUnavailableException ex) {
+            throw ex;
+        } catch (Exception ex) {
+            // Unknown
+            log.error("[AccessLogSyncScheduler] Unexpected error during push SyncId={}", req.getSyncId(), ex);
+            throw new CentralServerUnavailableException("Unexpected sync error: " + ex.getMessage(), ex );
+        }
+        
+    }
+    
+
+//    private AccessLogDTO buildPayload(List<AccessLog> logs) {
+//        List<LogDTO> logDTOs = logs.stream()
+//                .map(log -> LogDTO.builder()
+//                        .txnId(log.getTxnId())
+//                        .deviceId(log.getDeviceId())
+//                        .deviceSerialNo(log.getDeviceSerialNo())
+//                        .eventTime(log.getEventTime())
+//                        .eventType(log.getEventType())
+//                        .terminalCode(log.getTerminalCode())
+//                        .zone(log.getZone())
+//                        .doorId(log.getDoorId())
+//                        .aepNumber(log.getAepNumber())
+//                        .decision(log.getDecision())
+//                        .matchScore(log.getMatchScore())
+//                        .denyReason(log.getDenyReason())
+//                        .punchType(log.getPunchType())
+//                        .build())
+//                .toList();
+//
+//        return AccessLogDTO.builder().logs(logDTOs).build();
+//    }
+}

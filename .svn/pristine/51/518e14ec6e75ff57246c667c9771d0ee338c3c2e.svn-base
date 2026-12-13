@@ -1,0 +1,2763 @@
+
+    create table access_log (
+        decision INTEGER,
+        event_type INTEGER,
+        is_synced boolean,
+        match_score numeric(5,2),
+        punch_type integer,
+        created_at timestamp(6) not null,
+        event_time timestamp(6),
+        updated_at timestamp(6) not null,
+        access_id uuid not null,
+        aep_number varchar(50),
+        door_id varchar(50),
+        terminal_code varchar(50),
+        txn_Id varchar(50),
+        zone varchar(50),
+        deny_reason varchar(100),
+        device_id varchar(100),
+        device_serial_no varchar(100),
+        created_by varchar(255) not null,
+        updated_by varchar(255) not null,
+        primary key (access_id)
+    );
+
+    create table audit_event (
+        created_at timestamp(6) not null,
+        timestamp timestamp(6),
+        updated_at timestamp(6) not null,
+        audit_id uuid not null,
+        entity_id uuid,
+        entity varchar(50),
+        action varchar(100),
+        actor varchar(100),
+        created_by varchar(255) not null,
+        remarks TEXT,
+        updated_by varchar(255) not null,
+        primary key (audit_id)
+    );
+
+    create table device_health_event (
+        severity INTEGER,
+        created_at timestamp(6) not null,
+        event_time timestamp(6),
+        updated_at timestamp(6) not null,
+        event_id uuid not null,
+        event_type varchar(50),
+        created_by varchar(255) not null,
+        details TEXT,
+        device_id varchar(255),
+        updated_by varchar(255) not null,
+        primary key (event_id)
+    );
+
+    create table device_master (
+        is_synced boolean,
+        status INTEGER,
+        created_at timestamp(6) not null,
+        updated_Date_Time timestamp(6),
+        updated_at timestamp(6) not null,
+        device_Category varchar(50),
+        firmware_version varchar(50),
+        model varchar(50),
+        sdk_Version varchar(50),
+        terminal_code varchar(50),
+        zone_code varchar(50),
+        device_Name varchar(100),
+        device_Type varchar(100),
+        device_serial_no varchar(100),
+        created_by varchar(255) not null,
+        device_id varchar(255) not null,
+        updated_by varchar(255) not null,
+        primary key (device_id),
+        constraint uk_device_serial_no unique (device_serial_no)
+    );
+
+    create table face_template (
+        created_at timestamp(6) not null,
+        updated_at timestamp(6) not null,
+        holder_id uuid,
+        template_id uuid not null,
+        algorithm_version varchar(50),
+        template_hash varchar(256),
+        created_by varchar(255) not null,
+        updated_by varchar(255) not null,
+        aep_photo oid,
+        encrypted_template oid,
+        primary key (template_id)
+    );
+
+    create table master_airport (
+        is_synced boolean,
+        status INTEGER,
+        created_at timestamp(6) not null,
+        updated_at timestamp(6) not null,
+        airport_code varchar(10) not null,
+        airport_id uuid not null,
+        city varchar(100),
+        state varchar(100),
+        airport_name varchar(150),
+        created_by varchar(255) not null,
+        updated_by varchar(255) not null,
+        primary key (airport_id),
+        constraint uk_master_airport_code unique (airport_code)
+    );
+
+    create table master_gate (
+        status INTEGER,
+        created_at timestamp(6) not null,
+        updated_at timestamp(6) not null,
+        gate_id uuid not null,
+        zone_id uuid,
+        gate_code varchar(20) not null,
+        gate_type varchar(30),
+        created_by varchar(255) not null,
+        updated_by varchar(255) not null,
+        primary key (gate_id)
+    );
+
+    create table master_terminal (
+        is_synced boolean,
+        status INTEGER,
+        created_at timestamp(6) not null,
+        updated_at timestamp(6) not null,
+        airport_id uuid,
+        terminal_id uuid not null,
+        terminal_code varchar(20) not null,
+        terminal_name varchar(100),
+        created_by varchar(255) not null,
+        updated_by varchar(255) not null,
+        primary key (terminal_id)
+    );
+
+    create table master_zone (
+        status INTEGER,
+        created_at timestamp(6) not null,
+        updated_at timestamp(6) not null,
+        zone_code varchar(10) not null,
+        terminal_id uuid,
+        zone_id uuid not null,
+        zone_name varchar(150),
+        created_by varchar(255) not null,
+        updated_by varchar(255) not null,
+        primary key (zone_id)
+    );
+
+    create table permit_holder (
+        aep_gender varchar(1),
+        aep_type INTEGER,
+        is_synced boolean not null,
+        status INTEGER,
+        validity_from date,
+        validity_to date,
+        created_at timestamp(6) not null,
+        updated_at timestamp(6) not null,
+        aep_number varchar(10) not null unique,
+        airport_code varchar(10),
+        holder_id uuid not null,
+        user_id varchar(100) not null,
+        aep_designation varchar(150),
+        aep_name varchar(150),
+        created_by varchar(255) not null,
+        updated_by varchar(255) not null,
+        primary key (holder_id)
+    );
+
+    create table permit_zone_mapping (
+        created_at timestamp(6) not null,
+        updated_at timestamp(6) not null,
+        holder_id uuid not null,
+        mapping_id uuid not null,
+        zone_id uuid not null,
+        created_by varchar(255) not null,
+        updated_by varchar(255) not null,
+        primary key (mapping_id),
+        unique (holder_id, zone_id)
+    );
+
+    create table security_alert (
+        is_synced boolean,
+        severity INTEGER,
+        created_at timestamp(6) not null,
+        raised_time timestamp(6),
+        updated_at timestamp(6) not null,
+        alert_id uuid not null,
+        alert_type varchar(50),
+        terminal_code varchar(50),
+        txn_id varchar(50),
+        zone_code varchar(50),
+        device_id varchar(100),
+        device_serial_no varchar(100),
+        created_by varchar(255) not null,
+        description TEXT,
+        updated_by varchar(255) not null,
+        primary key (alert_id)
+    );
+
+    create table sync_inbox_central (
+        is_synced boolean not null,
+        processed boolean not null,
+        sync_type INTEGER not null,
+        created_at timestamp(6) not null,
+        updated_at timestamp(6) not null,
+        payload_id uuid,
+        sync_id uuid not null,
+        source varchar(50),
+        created_by varchar(255) not null,
+        error_message TEXT,
+        updated_by varchar(255) not null,
+        primary key (sync_id)
+    );
+
+    create table sync_inbox_device (
+        is_synced boolean not null,
+        processed boolean not null,
+        processing_status INTEGER,
+        sync_type INTEGER not null,
+        created_at timestamp(6) not null,
+        processed_at timestamp(6),
+        received_at timestamp(6) not null,
+        sync_id bigint generated by default as identity,
+        updated_at timestamp(6) not null,
+        payload_id uuid,
+        entity_type varchar(50) not null,
+        created_by varchar(255) not null,
+        error_message TEXT,
+        failure_reason TEXT,
+        updated_by varchar(255) not null,
+        primary key (sync_id)
+    );
+
+    create table sync_outbox_central (
+        processed boolean not null,
+        retry_count integer,
+        status INTEGER,
+        sync_type INTEGER not null,
+        created_at timestamp(6) not null,
+        entity_id bigint,
+        sync_id bigint generated by default as identity,
+        updated_at timestamp(6) not null,
+        payload_id uuid,
+        entity_type varchar(50),
+        created_by varchar(255) not null,
+        error_message TEXT,
+        updated_by varchar(255) not null,
+        primary key (sync_id)
+    );
+
+    create table sync_outbox_device (
+        retry_count integer,
+        status INTEGER,
+        sync_type INTEGER not null,
+        confirmed_at timestamp(6),
+        created_at timestamp(6) not null,
+        pushed_at timestamp(6),
+        updated_at timestamp(6) not null,
+        entity_id uuid,
+        payload_id uuid,
+        sync_id uuid not null,
+        entity_type varchar(50),
+        created_by varchar(255) not null,
+        device_id varchar(255),
+        error_message TEXT,
+        failure_reason TEXT,
+        updated_by varchar(255) not null,
+        primary key (sync_id)
+    );
+
+    create table sync_payload_store (
+        storage_type INTEGER,
+        created_at timestamp(6) not null,
+        stored_at timestamp(6) not null,
+        updated_at timestamp(6) not null,
+        payload_id uuid not null,
+        created_by varchar(255) not null,
+        payload_ref TEXT,
+        updated_by varchar(255) not null,
+        payload_data jsonb,
+        primary key (payload_id)
+    );
+
+    create index idx_permit_holder_aep_number 
+       on permit_holder (aep_number);
+
+    create index idx_permit_zone_mapping_holder_id 
+       on permit_zone_mapping (holder_id);
+
+    alter table if exists device_health_event 
+       add constraint FKl9jk6ata0umnxr42fpaecew5x 
+       foreign key (device_id) 
+       references device_master;
+
+    alter table if exists face_template 
+       add constraint FKg96dkw7jvht3btm0ah3l6t2yn 
+       foreign key (holder_id) 
+       references permit_holder;
+
+    alter table if exists master_gate 
+       add constraint FKshoicd0n10c02oa3voi6xinwr 
+       foreign key (zone_id) 
+       references master_zone;
+
+    alter table if exists master_terminal 
+       add constraint FKdrt3448jjc63b6gpw2nrmwgm0 
+       foreign key (airport_id) 
+       references master_airport;
+
+    alter table if exists master_zone 
+       add constraint FKk9aowanym6dgj96nc5ogp24kw 
+       foreign key (terminal_id) 
+       references master_terminal;
+
+    alter table if exists permit_zone_mapping 
+       add constraint FKcj45wk2yrq3u4qx1yjorx6k0h 
+       foreign key (holder_id) 
+       references permit_holder;
+
+    alter table if exists permit_zone_mapping 
+       add constraint FK1pta4pi02ase8hammlk84tccs 
+       foreign key (zone_id) 
+       references master_zone;
+
+    alter table if exists sync_inbox_central 
+       add constraint FK3nekp22oeydy66s2wyun2v270 
+       foreign key (payload_id) 
+       references sync_payload_store;
+
+    alter table if exists sync_inbox_device 
+       add constraint FKs1b4sh9rt8ed7ktjk7ghml612 
+       foreign key (payload_id) 
+       references sync_payload_store;
+
+    alter table if exists sync_outbox_central 
+       add constraint FKoia59h6uvsg2tryula43fyqyp 
+       foreign key (payload_id) 
+       references sync_payload_store;
+
+    alter table if exists sync_outbox_device 
+       add constraint FKq13hs8il3cu4dt71phx5b0ipm 
+       foreign key (device_id) 
+       references device_master;
+
+    alter table if exists sync_outbox_device 
+       add constraint FKge7fgcs3n0l5k6xahnt4976ic 
+       foreign key (payload_id) 
+       references sync_payload_store;
+
+    create table access_log (
+        decision INTEGER,
+        event_type INTEGER,
+        is_synced boolean,
+        match_score numeric(5,2),
+        punch_type integer,
+        created_at timestamp(6) not null,
+        event_time timestamp(6),
+        updated_at timestamp(6) not null,
+        access_id uuid not null,
+        aep_number varchar(50),
+        door_id varchar(50),
+        terminal_code varchar(50),
+        txn_Id varchar(50),
+        zone varchar(50),
+        deny_reason varchar(100),
+        device_id varchar(100),
+        device_serial_no varchar(100),
+        created_by varchar(255) not null,
+        updated_by varchar(255) not null,
+        primary key (access_id)
+    );
+
+    create table audit_event (
+        created_at timestamp(6) not null,
+        timestamp timestamp(6),
+        updated_at timestamp(6) not null,
+        audit_id uuid not null,
+        entity_id uuid,
+        entity varchar(50),
+        action varchar(100),
+        actor varchar(100),
+        created_by varchar(255) not null,
+        remarks TEXT,
+        updated_by varchar(255) not null,
+        primary key (audit_id)
+    );
+
+    create table device_health_event (
+        severity INTEGER,
+        created_at timestamp(6) not null,
+        event_time timestamp(6),
+        updated_at timestamp(6) not null,
+        event_id uuid not null,
+        event_type varchar(50),
+        created_by varchar(255) not null,
+        details TEXT,
+        device_id varchar(255),
+        updated_by varchar(255) not null,
+        primary key (event_id)
+    );
+
+    create table device_master (
+        is_synced boolean,
+        status INTEGER,
+        created_at timestamp(6) not null,
+        updated_Date_Time timestamp(6),
+        updated_at timestamp(6) not null,
+        device_Category varchar(50),
+        firmware_version varchar(50),
+        model varchar(50),
+        sdk_Version varchar(50),
+        terminal_code varchar(50),
+        zone_code varchar(50),
+        device_Name varchar(100),
+        device_Type varchar(100),
+        device_serial_no varchar(100),
+        created_by varchar(255) not null,
+        device_id varchar(255) not null,
+        updated_by varchar(255) not null,
+        primary key (device_id),
+        constraint uk_device_serial_no unique (device_serial_no)
+    );
+
+    create table face_template (
+        created_at timestamp(6) not null,
+        updated_at timestamp(6) not null,
+        holder_id uuid,
+        template_id uuid not null,
+        algorithm_version varchar(50),
+        template_hash varchar(256),
+        created_by varchar(255) not null,
+        updated_by varchar(255) not null,
+        aep_photo oid,
+        encrypted_template oid,
+        primary key (template_id)
+    );
+
+    create table master_airport (
+        is_synced boolean,
+        status INTEGER,
+        created_at timestamp(6) not null,
+        updated_at timestamp(6) not null,
+        airport_code varchar(10) not null,
+        airport_id uuid not null,
+        city varchar(100),
+        state varchar(100),
+        airport_name varchar(150),
+        created_by varchar(255) not null,
+        updated_by varchar(255) not null,
+        primary key (airport_id),
+        constraint uk_master_airport_code unique (airport_code)
+    );
+
+    create table master_gate (
+        status INTEGER,
+        created_at timestamp(6) not null,
+        updated_at timestamp(6) not null,
+        gate_id uuid not null,
+        zone_id uuid,
+        gate_code varchar(20) not null,
+        gate_type varchar(30),
+        created_by varchar(255) not null,
+        updated_by varchar(255) not null,
+        primary key (gate_id)
+    );
+
+    create table master_terminal (
+        is_synced boolean,
+        status INTEGER,
+        created_at timestamp(6) not null,
+        updated_at timestamp(6) not null,
+        airport_id uuid,
+        terminal_id uuid not null,
+        terminal_code varchar(20) not null,
+        terminal_name varchar(100),
+        created_by varchar(255) not null,
+        updated_by varchar(255) not null,
+        primary key (terminal_id)
+    );
+
+    create table master_zone (
+        status INTEGER,
+        created_at timestamp(6) not null,
+        updated_at timestamp(6) not null,
+        zone_code varchar(10) not null,
+        terminal_id uuid,
+        zone_id uuid not null,
+        zone_name varchar(150),
+        created_by varchar(255) not null,
+        updated_by varchar(255) not null,
+        primary key (zone_id)
+    );
+
+    create table permit_holder (
+        aep_gender varchar(1),
+        aep_type INTEGER,
+        is_synced boolean not null,
+        status INTEGER,
+        validity_from date,
+        validity_to date,
+        created_at timestamp(6) not null,
+        updated_at timestamp(6) not null,
+        aep_number varchar(10) not null unique,
+        airport_code varchar(10),
+        holder_id uuid not null,
+        user_id varchar(100) not null,
+        aep_designation varchar(150),
+        aep_name varchar(150),
+        created_by varchar(255) not null,
+        updated_by varchar(255) not null,
+        primary key (holder_id)
+    );
+
+    create table permit_zone_mapping (
+        created_at timestamp(6) not null,
+        updated_at timestamp(6) not null,
+        holder_id uuid not null,
+        mapping_id uuid not null,
+        zone_id uuid not null,
+        created_by varchar(255) not null,
+        updated_by varchar(255) not null,
+        primary key (mapping_id),
+        unique (holder_id, zone_id)
+    );
+
+    create table security_alert (
+        is_synced boolean,
+        severity INTEGER,
+        created_at timestamp(6) not null,
+        raised_time timestamp(6),
+        updated_at timestamp(6) not null,
+        alert_id uuid not null,
+        alert_type varchar(50),
+        terminal_code varchar(50),
+        txn_id varchar(50),
+        zone_code varchar(50),
+        device_id varchar(100),
+        device_serial_no varchar(100),
+        created_by varchar(255) not null,
+        description TEXT,
+        updated_by varchar(255) not null,
+        primary key (alert_id)
+    );
+
+    create table sync_inbox_central (
+        is_synced boolean not null,
+        processed boolean not null,
+        sync_type INTEGER not null,
+        created_at timestamp(6) not null,
+        updated_at timestamp(6) not null,
+        payload_id uuid,
+        sync_id uuid not null,
+        source varchar(50),
+        created_by varchar(255) not null,
+        error_message TEXT,
+        updated_by varchar(255) not null,
+        primary key (sync_id)
+    );
+
+    create table sync_inbox_device (
+        is_synced boolean not null,
+        processed boolean not null,
+        processing_status INTEGER,
+        sync_type INTEGER not null,
+        created_at timestamp(6) not null,
+        processed_at timestamp(6),
+        received_at timestamp(6) not null,
+        sync_id bigint generated by default as identity,
+        updated_at timestamp(6) not null,
+        payload_id uuid,
+        entity_type varchar(50) not null,
+        created_by varchar(255) not null,
+        error_message TEXT,
+        failure_reason TEXT,
+        updated_by varchar(255) not null,
+        primary key (sync_id)
+    );
+
+    create table sync_outbox_central (
+        processed boolean not null,
+        retry_count integer,
+        status INTEGER,
+        sync_type INTEGER not null,
+        created_at timestamp(6) not null,
+        entity_id bigint,
+        sync_id bigint generated by default as identity,
+        updated_at timestamp(6) not null,
+        payload_id uuid,
+        entity_type varchar(50),
+        created_by varchar(255) not null,
+        error_message TEXT,
+        updated_by varchar(255) not null,
+        primary key (sync_id)
+    );
+
+    create table sync_outbox_device (
+        retry_count integer,
+        status INTEGER,
+        sync_type INTEGER not null,
+        confirmed_at timestamp(6),
+        created_at timestamp(6) not null,
+        pushed_at timestamp(6),
+        updated_at timestamp(6) not null,
+        entity_id uuid,
+        payload_id uuid,
+        sync_id uuid not null,
+        entity_type varchar(50),
+        created_by varchar(255) not null,
+        device_id varchar(255),
+        error_message TEXT,
+        failure_reason TEXT,
+        updated_by varchar(255) not null,
+        primary key (sync_id)
+    );
+
+    create table sync_payload_store (
+        storage_type INTEGER,
+        created_at timestamp(6) not null,
+        stored_at timestamp(6) not null,
+        updated_at timestamp(6) not null,
+        payload_id uuid not null,
+        created_by varchar(255) not null,
+        payload_ref TEXT,
+        updated_by varchar(255) not null,
+        payload_data jsonb,
+        primary key (payload_id)
+    );
+
+    create index idx_permit_holder_aep_number 
+       on permit_holder (aep_number);
+
+    create index idx_permit_zone_mapping_holder_id 
+       on permit_zone_mapping (holder_id);
+
+    alter table if exists device_health_event 
+       add constraint FKl9jk6ata0umnxr42fpaecew5x 
+       foreign key (device_id) 
+       references device_master;
+
+    alter table if exists face_template 
+       add constraint FKg96dkw7jvht3btm0ah3l6t2yn 
+       foreign key (holder_id) 
+       references permit_holder;
+
+    alter table if exists master_gate 
+       add constraint FKshoicd0n10c02oa3voi6xinwr 
+       foreign key (zone_id) 
+       references master_zone;
+
+    alter table if exists master_terminal 
+       add constraint FKdrt3448jjc63b6gpw2nrmwgm0 
+       foreign key (airport_id) 
+       references master_airport;
+
+    alter table if exists master_zone 
+       add constraint FKk9aowanym6dgj96nc5ogp24kw 
+       foreign key (terminal_id) 
+       references master_terminal;
+
+    alter table if exists permit_zone_mapping 
+       add constraint FKcj45wk2yrq3u4qx1yjorx6k0h 
+       foreign key (holder_id) 
+       references permit_holder;
+
+    alter table if exists permit_zone_mapping 
+       add constraint FK1pta4pi02ase8hammlk84tccs 
+       foreign key (zone_id) 
+       references master_zone;
+
+    alter table if exists sync_inbox_central 
+       add constraint FK3nekp22oeydy66s2wyun2v270 
+       foreign key (payload_id) 
+       references sync_payload_store;
+
+    alter table if exists sync_inbox_device 
+       add constraint FKs1b4sh9rt8ed7ktjk7ghml612 
+       foreign key (payload_id) 
+       references sync_payload_store;
+
+    alter table if exists sync_outbox_central 
+       add constraint FKoia59h6uvsg2tryula43fyqyp 
+       foreign key (payload_id) 
+       references sync_payload_store;
+
+    alter table if exists sync_outbox_device 
+       add constraint FKq13hs8il3cu4dt71phx5b0ipm 
+       foreign key (device_id) 
+       references device_master;
+
+    alter table if exists sync_outbox_device 
+       add constraint FKge7fgcs3n0l5k6xahnt4976ic 
+       foreign key (payload_id) 
+       references sync_payload_store;
+
+    create table access_log (
+        decision INTEGER,
+        event_type INTEGER,
+        is_synced boolean,
+        match_score numeric(5,2),
+        punch_type integer,
+        created_at timestamp(6) not null,
+        event_time timestamp(6),
+        updated_at timestamp(6) not null,
+        access_id uuid not null,
+        aep_number varchar(50),
+        door_id varchar(50),
+        terminal_code varchar(50),
+        txn_Id varchar(50),
+        zone varchar(50),
+        deny_reason varchar(100),
+        device_id varchar(100),
+        device_serial_no varchar(100),
+        created_by varchar(255) not null,
+        updated_by varchar(255) not null,
+        primary key (access_id)
+    );
+
+    create table audit_event (
+        created_at timestamp(6) not null,
+        timestamp timestamp(6),
+        updated_at timestamp(6) not null,
+        audit_id uuid not null,
+        entity_id uuid,
+        entity varchar(50),
+        action varchar(100),
+        actor varchar(100),
+        created_by varchar(255) not null,
+        remarks TEXT,
+        updated_by varchar(255) not null,
+        primary key (audit_id)
+    );
+
+    create table device_health_event (
+        severity INTEGER,
+        created_at timestamp(6) not null,
+        event_time timestamp(6),
+        updated_at timestamp(6) not null,
+        event_id uuid not null,
+        event_type varchar(50),
+        created_by varchar(255) not null,
+        details TEXT,
+        device_id varchar(255),
+        updated_by varchar(255) not null,
+        primary key (event_id)
+    );
+
+    create table device_master (
+        is_synced boolean,
+        status INTEGER,
+        created_at timestamp(6) not null,
+        updated_Date_Time timestamp(6),
+        updated_at timestamp(6) not null,
+        device_Category varchar(50),
+        firmware_version varchar(50),
+        model varchar(50),
+        sdk_Version varchar(50),
+        terminal_code varchar(50),
+        zone_code varchar(50),
+        device_Name varchar(100),
+        device_Type varchar(100),
+        device_serial_no varchar(100),
+        created_by varchar(255) not null,
+        device_id varchar(255) not null,
+        updated_by varchar(255) not null,
+        primary key (device_id),
+        constraint uk_device_serial_no unique (device_serial_no)
+    );
+
+    create table face_template (
+        created_at timestamp(6) not null,
+        updated_at timestamp(6) not null,
+        holder_id uuid,
+        template_id uuid not null,
+        algorithm_version varchar(50),
+        template_hash varchar(256),
+        created_by varchar(255) not null,
+        updated_by varchar(255) not null,
+        aep_photo oid,
+        encrypted_template oid,
+        primary key (template_id)
+    );
+
+    create table master_airport (
+        is_synced boolean,
+        status INTEGER,
+        created_at timestamp(6) not null,
+        updated_at timestamp(6) not null,
+        airport_code varchar(10) not null,
+        airport_id uuid not null,
+        city varchar(100),
+        state varchar(100),
+        airport_name varchar(150),
+        created_by varchar(255) not null,
+        updated_by varchar(255) not null,
+        primary key (airport_id),
+        constraint uk_master_airport_code unique (airport_code)
+    );
+
+    create table master_gate (
+        status INTEGER,
+        created_at timestamp(6) not null,
+        updated_at timestamp(6) not null,
+        gate_id uuid not null,
+        zone_id uuid,
+        gate_code varchar(20) not null,
+        gate_type varchar(30),
+        created_by varchar(255) not null,
+        updated_by varchar(255) not null,
+        primary key (gate_id)
+    );
+
+    create table master_terminal (
+        is_synced boolean,
+        status INTEGER,
+        created_at timestamp(6) not null,
+        updated_at timestamp(6) not null,
+        airport_id uuid,
+        terminal_id uuid not null,
+        terminal_code varchar(20) not null,
+        terminal_name varchar(100),
+        created_by varchar(255) not null,
+        updated_by varchar(255) not null,
+        primary key (terminal_id)
+    );
+
+    create table master_zone (
+        status INTEGER,
+        created_at timestamp(6) not null,
+        updated_at timestamp(6) not null,
+        zone_code varchar(10) not null,
+        terminal_id uuid,
+        zone_id uuid not null,
+        zone_name varchar(150),
+        created_by varchar(255) not null,
+        updated_by varchar(255) not null,
+        primary key (zone_id)
+    );
+
+    create table permit_holder (
+        aep_gender varchar(1),
+        aep_type INTEGER,
+        is_synced boolean not null,
+        status INTEGER,
+        validity_from date,
+        validity_to date,
+        created_at timestamp(6) not null,
+        updated_at timestamp(6) not null,
+        aep_number varchar(10) not null unique,
+        airport_code varchar(10),
+        holder_id uuid not null,
+        user_id varchar(100) not null,
+        aep_designation varchar(150),
+        aep_name varchar(150),
+        created_by varchar(255) not null,
+        updated_by varchar(255) not null,
+        primary key (holder_id)
+    );
+
+    create table permit_zone_mapping (
+        created_at timestamp(6) not null,
+        updated_at timestamp(6) not null,
+        holder_id uuid not null,
+        mapping_id uuid not null,
+        zone_id uuid not null,
+        created_by varchar(255) not null,
+        updated_by varchar(255) not null,
+        primary key (mapping_id),
+        unique (holder_id, zone_id)
+    );
+
+    create table security_alert (
+        is_synced boolean,
+        severity INTEGER,
+        created_at timestamp(6) not null,
+        raised_time timestamp(6),
+        updated_at timestamp(6) not null,
+        alert_id uuid not null,
+        alert_type varchar(50),
+        terminal_code varchar(50),
+        txn_id varchar(50),
+        zone_code varchar(50),
+        device_id varchar(100),
+        device_serial_no varchar(100),
+        created_by varchar(255) not null,
+        description TEXT,
+        updated_by varchar(255) not null,
+        primary key (alert_id)
+    );
+
+    create table sync_inbox_central (
+        is_synced boolean not null,
+        processed boolean not null,
+        sync_type INTEGER not null,
+        created_at timestamp(6) not null,
+        updated_at timestamp(6) not null,
+        payload_id uuid,
+        sync_id uuid not null,
+        source varchar(50),
+        created_by varchar(255) not null,
+        error_message TEXT,
+        updated_by varchar(255) not null,
+        primary key (sync_id)
+    );
+
+    create table sync_inbox_device (
+        is_synced boolean not null,
+        processed boolean not null,
+        processing_status INTEGER,
+        sync_type INTEGER not null,
+        created_at timestamp(6) not null,
+        processed_at timestamp(6),
+        received_at timestamp(6) not null,
+        sync_id bigint generated by default as identity,
+        updated_at timestamp(6) not null,
+        payload_id uuid,
+        entity_type varchar(50) not null,
+        created_by varchar(255) not null,
+        error_message TEXT,
+        failure_reason TEXT,
+        updated_by varchar(255) not null,
+        primary key (sync_id)
+    );
+
+    create table sync_outbox_central (
+        processed boolean not null,
+        retry_count integer,
+        status INTEGER,
+        sync_type INTEGER not null,
+        created_at timestamp(6) not null,
+        entity_id bigint,
+        sync_id bigint generated by default as identity,
+        updated_at timestamp(6) not null,
+        payload_id uuid,
+        entity_type varchar(50),
+        created_by varchar(255) not null,
+        error_message TEXT,
+        updated_by varchar(255) not null,
+        primary key (sync_id)
+    );
+
+    create table sync_outbox_device (
+        retry_count integer,
+        status INTEGER,
+        sync_type INTEGER not null,
+        confirmed_at timestamp(6),
+        created_at timestamp(6) not null,
+        pushed_at timestamp(6),
+        updated_at timestamp(6) not null,
+        entity_id uuid,
+        payload_id uuid,
+        sync_id uuid not null,
+        entity_type varchar(50),
+        created_by varchar(255) not null,
+        device_id varchar(255),
+        error_message TEXT,
+        failure_reason TEXT,
+        updated_by varchar(255) not null,
+        primary key (sync_id)
+    );
+
+    create table sync_payload_store (
+        storage_type INTEGER,
+        created_at timestamp(6) not null,
+        stored_at timestamp(6) not null,
+        updated_at timestamp(6) not null,
+        payload_id uuid not null,
+        created_by varchar(255) not null,
+        payload_ref TEXT,
+        updated_by varchar(255) not null,
+        payload_data jsonb,
+        primary key (payload_id)
+    );
+
+    create index idx_permit_holder_aep_number 
+       on permit_holder (aep_number);
+
+    create index idx_permit_zone_mapping_holder_id 
+       on permit_zone_mapping (holder_id);
+
+    alter table if exists device_health_event 
+       add constraint FKl9jk6ata0umnxr42fpaecew5x 
+       foreign key (device_id) 
+       references device_master;
+
+    alter table if exists face_template 
+       add constraint FKg96dkw7jvht3btm0ah3l6t2yn 
+       foreign key (holder_id) 
+       references permit_holder;
+
+    alter table if exists master_gate 
+       add constraint FKshoicd0n10c02oa3voi6xinwr 
+       foreign key (zone_id) 
+       references master_zone;
+
+    alter table if exists master_terminal 
+       add constraint FKdrt3448jjc63b6gpw2nrmwgm0 
+       foreign key (airport_id) 
+       references master_airport;
+
+    alter table if exists master_zone 
+       add constraint FKk9aowanym6dgj96nc5ogp24kw 
+       foreign key (terminal_id) 
+       references master_terminal;
+
+    alter table if exists permit_zone_mapping 
+       add constraint FKcj45wk2yrq3u4qx1yjorx6k0h 
+       foreign key (holder_id) 
+       references permit_holder;
+
+    alter table if exists permit_zone_mapping 
+       add constraint FK1pta4pi02ase8hammlk84tccs 
+       foreign key (zone_id) 
+       references master_zone;
+
+    alter table if exists sync_inbox_central 
+       add constraint FK3nekp22oeydy66s2wyun2v270 
+       foreign key (payload_id) 
+       references sync_payload_store;
+
+    alter table if exists sync_inbox_device 
+       add constraint FKs1b4sh9rt8ed7ktjk7ghml612 
+       foreign key (payload_id) 
+       references sync_payload_store;
+
+    alter table if exists sync_outbox_central 
+       add constraint FKoia59h6uvsg2tryula43fyqyp 
+       foreign key (payload_id) 
+       references sync_payload_store;
+
+    alter table if exists sync_outbox_device 
+       add constraint FKq13hs8il3cu4dt71phx5b0ipm 
+       foreign key (device_id) 
+       references device_master;
+
+    alter table if exists sync_outbox_device 
+       add constraint FKge7fgcs3n0l5k6xahnt4976ic 
+       foreign key (payload_id) 
+       references sync_payload_store;
+
+    create table access_log (
+        decision INTEGER,
+        event_type INTEGER,
+        is_synced boolean,
+        match_score numeric(5,2),
+        punch_type integer,
+        created_at timestamp(6) not null,
+        event_time timestamp(6),
+        updated_at timestamp(6) not null,
+        access_id uuid not null,
+        aep_number varchar(50),
+        door_id varchar(50),
+        terminal_code varchar(50),
+        txn_Id varchar(50),
+        zone varchar(50),
+        deny_reason varchar(100),
+        device_id varchar(100),
+        device_serial_no varchar(100),
+        created_by varchar(255) not null,
+        updated_by varchar(255) not null,
+        primary key (access_id)
+    );
+
+    create table audit_event (
+        created_at timestamp(6) not null,
+        timestamp timestamp(6),
+        updated_at timestamp(6) not null,
+        audit_id uuid not null,
+        entity_id uuid,
+        entity varchar(50),
+        action varchar(100),
+        actor varchar(100),
+        created_by varchar(255) not null,
+        remarks TEXT,
+        updated_by varchar(255) not null,
+        primary key (audit_id)
+    );
+
+    create table device_health_event (
+        severity INTEGER,
+        created_at timestamp(6) not null,
+        event_time timestamp(6),
+        updated_at timestamp(6) not null,
+        event_id uuid not null,
+        event_type varchar(50),
+        created_by varchar(255) not null,
+        details TEXT,
+        device_id varchar(255),
+        updated_by varchar(255) not null,
+        primary key (event_id)
+    );
+
+    create table device_master (
+        is_synced boolean,
+        status INTEGER,
+        created_at timestamp(6) not null,
+        updated_Date_Time timestamp(6),
+        updated_at timestamp(6) not null,
+        device_Category varchar(50),
+        firmware_version varchar(50),
+        model varchar(50),
+        sdk_Version varchar(50),
+        terminal_code varchar(50),
+        zone_code varchar(50),
+        device_Name varchar(100),
+        device_Type varchar(100),
+        device_serial_no varchar(100),
+        created_by varchar(255) not null,
+        device_id varchar(255) not null,
+        updated_by varchar(255) not null,
+        primary key (device_id),
+        constraint uk_device_serial_no unique (device_serial_no)
+    );
+
+    create table face_template (
+        created_at timestamp(6) not null,
+        updated_at timestamp(6) not null,
+        holder_id uuid,
+        template_id uuid not null,
+        algorithm_version varchar(50),
+        template_hash varchar(256),
+        created_by varchar(255) not null,
+        updated_by varchar(255) not null,
+        aep_photo oid,
+        encrypted_template oid,
+        primary key (template_id)
+    );
+
+    create table master_airport (
+        is_synced boolean,
+        status INTEGER,
+        created_at timestamp(6) not null,
+        updated_at timestamp(6) not null,
+        airport_code varchar(10) not null,
+        airport_id uuid not null,
+        city varchar(100),
+        state varchar(100),
+        airport_name varchar(150),
+        created_by varchar(255) not null,
+        updated_by varchar(255) not null,
+        primary key (airport_id),
+        constraint uk_master_airport_code unique (airport_code)
+    );
+
+    create table master_gate (
+        status INTEGER,
+        created_at timestamp(6) not null,
+        updated_at timestamp(6) not null,
+        gate_id uuid not null,
+        zone_id uuid,
+        gate_code varchar(20) not null,
+        gate_type varchar(30),
+        created_by varchar(255) not null,
+        updated_by varchar(255) not null,
+        primary key (gate_id)
+    );
+
+    create table master_terminal (
+        is_synced boolean,
+        status INTEGER,
+        created_at timestamp(6) not null,
+        updated_at timestamp(6) not null,
+        airport_id uuid,
+        terminal_id uuid not null,
+        terminal_code varchar(20) not null,
+        terminal_name varchar(100),
+        created_by varchar(255) not null,
+        updated_by varchar(255) not null,
+        primary key (terminal_id)
+    );
+
+    create table master_zone (
+        status INTEGER,
+        created_at timestamp(6) not null,
+        updated_at timestamp(6) not null,
+        zone_code varchar(10) not null,
+        terminal_id uuid,
+        zone_id uuid not null,
+        zone_name varchar(150),
+        created_by varchar(255) not null,
+        updated_by varchar(255) not null,
+        primary key (zone_id)
+    );
+
+    create table permit_holder (
+        aep_gender varchar(1),
+        aep_type INTEGER,
+        is_synced boolean not null,
+        status INTEGER,
+        validity_from date,
+        validity_to date,
+        created_at timestamp(6) not null,
+        updated_at timestamp(6) not null,
+        aep_number varchar(10) not null unique,
+        airport_code varchar(10),
+        holder_id uuid not null,
+        user_id varchar(100) not null,
+        aep_designation varchar(150),
+        aep_name varchar(150),
+        created_by varchar(255) not null,
+        updated_by varchar(255) not null,
+        primary key (holder_id)
+    );
+
+    create table permit_zone_mapping (
+        created_at timestamp(6) not null,
+        updated_at timestamp(6) not null,
+        holder_id uuid not null,
+        mapping_id uuid not null,
+        zone_id uuid not null,
+        created_by varchar(255) not null,
+        updated_by varchar(255) not null,
+        primary key (mapping_id),
+        unique (holder_id, zone_id)
+    );
+
+    create table security_alert (
+        is_synced boolean,
+        severity INTEGER,
+        created_at timestamp(6) not null,
+        raised_time timestamp(6),
+        updated_at timestamp(6) not null,
+        alert_id uuid not null,
+        alert_type varchar(50),
+        terminal_code varchar(50),
+        txn_id varchar(50),
+        zone_code varchar(50),
+        device_id varchar(100),
+        device_serial_no varchar(100),
+        created_by varchar(255) not null,
+        description TEXT,
+        updated_by varchar(255) not null,
+        primary key (alert_id)
+    );
+
+    create table sync_inbox_central (
+        is_synced boolean not null,
+        processed boolean not null,
+        sync_type INTEGER not null,
+        created_at timestamp(6) not null,
+        updated_at timestamp(6) not null,
+        payload_id uuid,
+        sync_id uuid not null,
+        source varchar(50),
+        created_by varchar(255) not null,
+        error_message TEXT,
+        updated_by varchar(255) not null,
+        primary key (sync_id)
+    );
+
+    create table sync_inbox_device (
+        is_synced boolean not null,
+        processed boolean not null,
+        processing_status INTEGER,
+        sync_type INTEGER not null,
+        created_at timestamp(6) not null,
+        processed_at timestamp(6),
+        received_at timestamp(6) not null,
+        sync_id bigint generated by default as identity,
+        updated_at timestamp(6) not null,
+        payload_id uuid,
+        entity_type varchar(50) not null,
+        created_by varchar(255) not null,
+        error_message TEXT,
+        failure_reason TEXT,
+        updated_by varchar(255) not null,
+        primary key (sync_id)
+    );
+
+    create table sync_outbox_central (
+        processed boolean not null,
+        retry_count integer,
+        status INTEGER,
+        sync_type INTEGER not null,
+        created_at timestamp(6) not null,
+        entity_id bigint,
+        sync_id bigint generated by default as identity,
+        updated_at timestamp(6) not null,
+        payload_id uuid,
+        entity_type varchar(50),
+        created_by varchar(255) not null,
+        error_message TEXT,
+        updated_by varchar(255) not null,
+        primary key (sync_id)
+    );
+
+    create table sync_outbox_device (
+        retry_count integer,
+        status INTEGER,
+        sync_type INTEGER not null,
+        confirmed_at timestamp(6),
+        created_at timestamp(6) not null,
+        pushed_at timestamp(6),
+        updated_at timestamp(6) not null,
+        entity_id uuid,
+        payload_id uuid,
+        sync_id uuid not null,
+        entity_type varchar(50),
+        created_by varchar(255) not null,
+        device_id varchar(255),
+        error_message TEXT,
+        failure_reason TEXT,
+        updated_by varchar(255) not null,
+        primary key (sync_id)
+    );
+
+    create table sync_payload_store (
+        storage_type INTEGER,
+        created_at timestamp(6) not null,
+        stored_at timestamp(6) not null,
+        updated_at timestamp(6) not null,
+        payload_id uuid not null,
+        created_by varchar(255) not null,
+        payload_ref TEXT,
+        updated_by varchar(255) not null,
+        payload_data jsonb,
+        primary key (payload_id)
+    );
+
+    create index idx_permit_holder_aep_number 
+       on permit_holder (aep_number);
+
+    create index idx_permit_zone_mapping_holder_id 
+       on permit_zone_mapping (holder_id);
+
+    alter table if exists device_health_event 
+       add constraint FKl9jk6ata0umnxr42fpaecew5x 
+       foreign key (device_id) 
+       references device_master;
+
+    alter table if exists face_template 
+       add constraint FKg96dkw7jvht3btm0ah3l6t2yn 
+       foreign key (holder_id) 
+       references permit_holder;
+
+    alter table if exists master_gate 
+       add constraint FKshoicd0n10c02oa3voi6xinwr 
+       foreign key (zone_id) 
+       references master_zone;
+
+    alter table if exists master_terminal 
+       add constraint FKdrt3448jjc63b6gpw2nrmwgm0 
+       foreign key (airport_id) 
+       references master_airport;
+
+    alter table if exists master_zone 
+       add constraint FKk9aowanym6dgj96nc5ogp24kw 
+       foreign key (terminal_id) 
+       references master_terminal;
+
+    alter table if exists permit_zone_mapping 
+       add constraint FKcj45wk2yrq3u4qx1yjorx6k0h 
+       foreign key (holder_id) 
+       references permit_holder;
+
+    alter table if exists permit_zone_mapping 
+       add constraint FK1pta4pi02ase8hammlk84tccs 
+       foreign key (zone_id) 
+       references master_zone;
+
+    alter table if exists sync_inbox_central 
+       add constraint FK3nekp22oeydy66s2wyun2v270 
+       foreign key (payload_id) 
+       references sync_payload_store;
+
+    alter table if exists sync_inbox_device 
+       add constraint FKs1b4sh9rt8ed7ktjk7ghml612 
+       foreign key (payload_id) 
+       references sync_payload_store;
+
+    alter table if exists sync_outbox_central 
+       add constraint FKoia59h6uvsg2tryula43fyqyp 
+       foreign key (payload_id) 
+       references sync_payload_store;
+
+    alter table if exists sync_outbox_device 
+       add constraint FKq13hs8il3cu4dt71phx5b0ipm 
+       foreign key (device_id) 
+       references device_master;
+
+    alter table if exists sync_outbox_device 
+       add constraint FKge7fgcs3n0l5k6xahnt4976ic 
+       foreign key (payload_id) 
+       references sync_payload_store;
+
+    create table access_log (
+        decision INTEGER,
+        event_type INTEGER,
+        is_synced boolean,
+        match_score numeric(5,2),
+        punch_type integer,
+        created_at timestamp(6) not null,
+        event_time timestamp(6),
+        updated_at timestamp(6) not null,
+        access_id uuid not null,
+        aep_number varchar(50),
+        door_id varchar(50),
+        terminal_code varchar(50),
+        txn_Id varchar(50),
+        zone varchar(50),
+        deny_reason varchar(100),
+        device_id varchar(100),
+        device_serial_no varchar(100),
+        created_by varchar(255) not null,
+        updated_by varchar(255) not null,
+        primary key (access_id)
+    );
+
+    create table audit_event (
+        created_at timestamp(6) not null,
+        timestamp timestamp(6),
+        updated_at timestamp(6) not null,
+        audit_id uuid not null,
+        entity_id uuid,
+        entity varchar(50),
+        action varchar(100),
+        actor varchar(100),
+        created_by varchar(255) not null,
+        remarks TEXT,
+        updated_by varchar(255) not null,
+        primary key (audit_id)
+    );
+
+    create table device_health_event (
+        severity INTEGER,
+        created_at timestamp(6) not null,
+        event_time timestamp(6),
+        updated_at timestamp(6) not null,
+        event_id uuid not null,
+        event_type varchar(50),
+        created_by varchar(255) not null,
+        details TEXT,
+        device_id varchar(255),
+        updated_by varchar(255) not null,
+        primary key (event_id)
+    );
+
+    create table device_master (
+        is_synced boolean,
+        status INTEGER,
+        created_at timestamp(6) not null,
+        updated_Date_Time timestamp(6),
+        updated_at timestamp(6) not null,
+        device_Category varchar(50),
+        firmware_version varchar(50),
+        model varchar(50),
+        sdk_Version varchar(50),
+        terminal_code varchar(50),
+        zone_code varchar(50),
+        device_Name varchar(100),
+        device_Type varchar(100),
+        device_serial_no varchar(100),
+        created_by varchar(255) not null,
+        device_id varchar(255) not null,
+        updated_by varchar(255) not null,
+        primary key (device_id),
+        constraint uk_device_serial_no unique (device_serial_no)
+    );
+
+    create table face_template (
+        created_at timestamp(6) not null,
+        updated_at timestamp(6) not null,
+        holder_id uuid,
+        template_id uuid not null,
+        algorithm_version varchar(50),
+        template_hash varchar(256),
+        created_by varchar(255) not null,
+        updated_by varchar(255) not null,
+        aep_photo oid,
+        encrypted_template oid,
+        primary key (template_id)
+    );
+
+    create table master_airport (
+        is_synced boolean,
+        status INTEGER,
+        created_at timestamp(6) not null,
+        updated_at timestamp(6) not null,
+        airport_code varchar(10) not null,
+        airport_id uuid not null,
+        city varchar(100),
+        state varchar(100),
+        airport_name varchar(150),
+        created_by varchar(255) not null,
+        updated_by varchar(255) not null,
+        primary key (airport_id),
+        constraint uk_master_airport_code unique (airport_code)
+    );
+
+    create table master_gate (
+        status INTEGER,
+        created_at timestamp(6) not null,
+        updated_at timestamp(6) not null,
+        gate_id uuid not null,
+        zone_id uuid,
+        gate_code varchar(20) not null,
+        gate_type varchar(30),
+        created_by varchar(255) not null,
+        updated_by varchar(255) not null,
+        primary key (gate_id)
+    );
+
+    create table master_terminal (
+        is_synced boolean,
+        status INTEGER,
+        created_at timestamp(6) not null,
+        updated_at timestamp(6) not null,
+        airport_id uuid,
+        terminal_id uuid not null,
+        terminal_code varchar(20) not null,
+        terminal_name varchar(100),
+        created_by varchar(255) not null,
+        updated_by varchar(255) not null,
+        primary key (terminal_id)
+    );
+
+    create table master_zone (
+        status INTEGER,
+        created_at timestamp(6) not null,
+        updated_at timestamp(6) not null,
+        zone_code varchar(10) not null,
+        terminal_id uuid,
+        zone_id uuid not null,
+        zone_name varchar(150),
+        created_by varchar(255) not null,
+        updated_by varchar(255) not null,
+        primary key (zone_id)
+    );
+
+    create table permit_holder (
+        aep_gender varchar(1),
+        aep_type INTEGER,
+        is_synced boolean not null,
+        status INTEGER,
+        validity_from date,
+        validity_to date,
+        created_at timestamp(6) not null,
+        updated_at timestamp(6) not null,
+        aep_number varchar(10) not null unique,
+        airport_code varchar(10),
+        holder_id uuid not null,
+        user_id varchar(100) not null,
+        aep_designation varchar(150),
+        aep_name varchar(150),
+        created_by varchar(255) not null,
+        updated_by varchar(255) not null,
+        primary key (holder_id)
+    );
+
+    create table permit_zone_mapping (
+        created_at timestamp(6) not null,
+        updated_at timestamp(6) not null,
+        holder_id uuid not null,
+        mapping_id uuid not null,
+        zone_id uuid not null,
+        created_by varchar(255) not null,
+        updated_by varchar(255) not null,
+        primary key (mapping_id),
+        unique (holder_id, zone_id)
+    );
+
+    create table security_alert (
+        is_synced boolean,
+        severity INTEGER,
+        created_at timestamp(6) not null,
+        raised_time timestamp(6),
+        updated_at timestamp(6) not null,
+        alert_id uuid not null,
+        alert_type varchar(50),
+        terminal_code varchar(50),
+        txn_id varchar(50),
+        zone_code varchar(50),
+        device_id varchar(100),
+        device_serial_no varchar(100),
+        created_by varchar(255) not null,
+        description TEXT,
+        updated_by varchar(255) not null,
+        primary key (alert_id)
+    );
+
+    create table sync_inbox_central (
+        is_synced boolean not null,
+        processed boolean not null,
+        sync_type INTEGER not null,
+        created_at timestamp(6) not null,
+        updated_at timestamp(6) not null,
+        payload_id uuid,
+        sync_id uuid not null,
+        source varchar(50),
+        created_by varchar(255) not null,
+        error_message TEXT,
+        updated_by varchar(255) not null,
+        primary key (sync_id)
+    );
+
+    create table sync_inbox_device (
+        is_synced boolean not null,
+        processed boolean not null,
+        processing_status INTEGER,
+        sync_type INTEGER not null,
+        created_at timestamp(6) not null,
+        processed_at timestamp(6),
+        received_at timestamp(6) not null,
+        sync_id bigint generated by default as identity,
+        updated_at timestamp(6) not null,
+        payload_id uuid,
+        entity_type varchar(50) not null,
+        created_by varchar(255) not null,
+        error_message TEXT,
+        failure_reason TEXT,
+        updated_by varchar(255) not null,
+        primary key (sync_id)
+    );
+
+    create table sync_outbox_central (
+        processed boolean not null,
+        retry_count integer,
+        status INTEGER,
+        sync_type INTEGER not null,
+        created_at timestamp(6) not null,
+        entity_id bigint,
+        sync_id bigint generated by default as identity,
+        updated_at timestamp(6) not null,
+        payload_id uuid,
+        entity_type varchar(50),
+        created_by varchar(255) not null,
+        error_message TEXT,
+        updated_by varchar(255) not null,
+        primary key (sync_id)
+    );
+
+    create table sync_outbox_device (
+        retry_count integer,
+        status INTEGER,
+        sync_type INTEGER not null,
+        confirmed_at timestamp(6),
+        created_at timestamp(6) not null,
+        pushed_at timestamp(6),
+        updated_at timestamp(6) not null,
+        entity_id uuid,
+        payload_id uuid,
+        sync_id uuid not null,
+        entity_type varchar(50),
+        created_by varchar(255) not null,
+        device_id varchar(255),
+        error_message TEXT,
+        failure_reason TEXT,
+        updated_by varchar(255) not null,
+        primary key (sync_id)
+    );
+
+    create table sync_payload_store (
+        storage_type INTEGER,
+        created_at timestamp(6) not null,
+        stored_at timestamp(6) not null,
+        updated_at timestamp(6) not null,
+        payload_id uuid not null,
+        created_by varchar(255) not null,
+        payload_ref TEXT,
+        updated_by varchar(255) not null,
+        payload_data jsonb,
+        primary key (payload_id)
+    );
+
+    create index idx_permit_holder_aep_number 
+       on permit_holder (aep_number);
+
+    create index idx_permit_zone_mapping_holder_id 
+       on permit_zone_mapping (holder_id);
+
+    alter table if exists device_health_event 
+       add constraint FKl9jk6ata0umnxr42fpaecew5x 
+       foreign key (device_id) 
+       references device_master;
+
+    alter table if exists face_template 
+       add constraint FKg96dkw7jvht3btm0ah3l6t2yn 
+       foreign key (holder_id) 
+       references permit_holder;
+
+    alter table if exists master_gate 
+       add constraint FKshoicd0n10c02oa3voi6xinwr 
+       foreign key (zone_id) 
+       references master_zone;
+
+    alter table if exists master_terminal 
+       add constraint FKdrt3448jjc63b6gpw2nrmwgm0 
+       foreign key (airport_id) 
+       references master_airport;
+
+    alter table if exists master_zone 
+       add constraint FKk9aowanym6dgj96nc5ogp24kw 
+       foreign key (terminal_id) 
+       references master_terminal;
+
+    alter table if exists permit_zone_mapping 
+       add constraint FKcj45wk2yrq3u4qx1yjorx6k0h 
+       foreign key (holder_id) 
+       references permit_holder;
+
+    alter table if exists permit_zone_mapping 
+       add constraint FK1pta4pi02ase8hammlk84tccs 
+       foreign key (zone_id) 
+       references master_zone;
+
+    alter table if exists sync_inbox_central 
+       add constraint FK3nekp22oeydy66s2wyun2v270 
+       foreign key (payload_id) 
+       references sync_payload_store;
+
+    alter table if exists sync_inbox_device 
+       add constraint FKs1b4sh9rt8ed7ktjk7ghml612 
+       foreign key (payload_id) 
+       references sync_payload_store;
+
+    alter table if exists sync_outbox_central 
+       add constraint FKoia59h6uvsg2tryula43fyqyp 
+       foreign key (payload_id) 
+       references sync_payload_store;
+
+    alter table if exists sync_outbox_device 
+       add constraint FKq13hs8il3cu4dt71phx5b0ipm 
+       foreign key (device_id) 
+       references device_master;
+
+    alter table if exists sync_outbox_device 
+       add constraint FKge7fgcs3n0l5k6xahnt4976ic 
+       foreign key (payload_id) 
+       references sync_payload_store;
+
+    create table access_log (
+        decision INTEGER,
+        event_type INTEGER,
+        is_synced boolean,
+        match_score numeric(5,2),
+        punch_type integer,
+        created_at timestamp(6) not null,
+        event_time timestamp(6),
+        updated_at timestamp(6) not null,
+        access_id uuid not null,
+        aep_number varchar(50),
+        door_id varchar(50),
+        terminal_code varchar(50),
+        txn_Id varchar(50),
+        zone varchar(50),
+        deny_reason varchar(100),
+        device_id varchar(100),
+        device_serial_no varchar(100),
+        created_by varchar(255) not null,
+        updated_by varchar(255) not null,
+        primary key (access_id)
+    );
+
+    create table audit_event (
+        created_at timestamp(6) not null,
+        timestamp timestamp(6),
+        updated_at timestamp(6) not null,
+        audit_id uuid not null,
+        entity_id uuid,
+        entity varchar(50),
+        action varchar(100),
+        actor varchar(100),
+        created_by varchar(255) not null,
+        remarks TEXT,
+        updated_by varchar(255) not null,
+        primary key (audit_id)
+    );
+
+    create table device_health_event (
+        severity INTEGER,
+        created_at timestamp(6) not null,
+        event_time timestamp(6),
+        updated_at timestamp(6) not null,
+        event_id uuid not null,
+        event_type varchar(50),
+        created_by varchar(255) not null,
+        details TEXT,
+        device_id varchar(255),
+        updated_by varchar(255) not null,
+        primary key (event_id)
+    );
+
+    create table device_master (
+        is_synced boolean,
+        status INTEGER,
+        created_at timestamp(6) not null,
+        updated_Date_Time timestamp(6),
+        updated_at timestamp(6) not null,
+        device_Category varchar(50),
+        firmware_version varchar(50),
+        model varchar(50),
+        sdk_Version varchar(50),
+        terminal_code varchar(50),
+        zone_code varchar(50),
+        device_Name varchar(100),
+        device_Type varchar(100),
+        device_serial_no varchar(100),
+        created_by varchar(255) not null,
+        device_id varchar(255) not null,
+        updated_by varchar(255) not null,
+        primary key (device_id),
+        constraint uk_device_serial_no unique (device_serial_no)
+    );
+
+    create table face_template (
+        created_at timestamp(6) not null,
+        updated_at timestamp(6) not null,
+        holder_id uuid,
+        template_id uuid not null,
+        algorithm_version varchar(50),
+        template_hash varchar(256),
+        created_by varchar(255) not null,
+        updated_by varchar(255) not null,
+        aep_photo oid,
+        encrypted_template oid,
+        primary key (template_id)
+    );
+
+    create table master_airport (
+        is_synced boolean,
+        status INTEGER,
+        created_at timestamp(6) not null,
+        updated_at timestamp(6) not null,
+        airport_code varchar(10) not null,
+        airport_id uuid not null,
+        city varchar(100),
+        state varchar(100),
+        airport_name varchar(150),
+        created_by varchar(255) not null,
+        updated_by varchar(255) not null,
+        primary key (airport_id),
+        constraint uk_master_airport_code unique (airport_code)
+    );
+
+    create table master_gate (
+        status INTEGER,
+        created_at timestamp(6) not null,
+        updated_at timestamp(6) not null,
+        gate_id uuid not null,
+        zone_id uuid,
+        gate_code varchar(20) not null,
+        gate_type varchar(30),
+        created_by varchar(255) not null,
+        updated_by varchar(255) not null,
+        primary key (gate_id)
+    );
+
+    create table master_terminal (
+        is_synced boolean,
+        status INTEGER,
+        created_at timestamp(6) not null,
+        updated_at timestamp(6) not null,
+        airport_id uuid,
+        terminal_id uuid not null,
+        terminal_code varchar(20) not null,
+        terminal_name varchar(100),
+        created_by varchar(255) not null,
+        updated_by varchar(255) not null,
+        primary key (terminal_id)
+    );
+
+    create table master_zone (
+        status INTEGER,
+        created_at timestamp(6) not null,
+        updated_at timestamp(6) not null,
+        zone_code varchar(10) not null,
+        terminal_id uuid,
+        zone_id uuid not null,
+        zone_name varchar(150),
+        created_by varchar(255) not null,
+        updated_by varchar(255) not null,
+        primary key (zone_id)
+    );
+
+    create table permit_holder (
+        aep_gender varchar(1),
+        aep_type INTEGER,
+        is_synced boolean not null,
+        status INTEGER,
+        validity_from date,
+        validity_to date,
+        created_at timestamp(6) not null,
+        updated_at timestamp(6) not null,
+        aep_number varchar(10) not null unique,
+        airport_code varchar(10),
+        holder_id uuid not null,
+        user_id varchar(100) not null,
+        aep_designation varchar(150),
+        aep_name varchar(150),
+        created_by varchar(255) not null,
+        updated_by varchar(255) not null,
+        primary key (holder_id)
+    );
+
+    create table permit_zone_mapping (
+        created_at timestamp(6) not null,
+        updated_at timestamp(6) not null,
+        holder_id uuid not null,
+        mapping_id uuid not null,
+        zone_id uuid not null,
+        device_ids varchar(1000),
+        created_by varchar(255) not null,
+        updated_by varchar(255) not null,
+        primary key (mapping_id),
+        unique (holder_id, zone_id)
+    );
+
+    create table security_alert (
+        is_synced boolean,
+        severity INTEGER,
+        created_at timestamp(6) not null,
+        raised_time timestamp(6),
+        updated_at timestamp(6) not null,
+        alert_id uuid not null,
+        alert_type varchar(50),
+        terminal_code varchar(50),
+        txn_id varchar(50),
+        zone_code varchar(50),
+        device_id varchar(100),
+        device_serial_no varchar(100),
+        created_by varchar(255) not null,
+        description TEXT,
+        updated_by varchar(255) not null,
+        primary key (alert_id)
+    );
+
+    create table sync_inbox_central (
+        is_synced boolean not null,
+        processed boolean not null,
+        sync_type INTEGER not null,
+        created_at timestamp(6) not null,
+        updated_at timestamp(6) not null,
+        payload_id uuid,
+        sync_id uuid not null,
+        source varchar(50),
+        created_by varchar(255) not null,
+        error_message TEXT,
+        updated_by varchar(255) not null,
+        primary key (sync_id)
+    );
+
+    create table sync_inbox_device (
+        is_synced boolean not null,
+        processed boolean not null,
+        processing_status INTEGER,
+        sync_type INTEGER not null,
+        created_at timestamp(6) not null,
+        processed_at timestamp(6),
+        received_at timestamp(6) not null,
+        sync_id bigint generated by default as identity,
+        updated_at timestamp(6) not null,
+        payload_id uuid,
+        entity_type varchar(50) not null,
+        created_by varchar(255) not null,
+        error_message TEXT,
+        failure_reason TEXT,
+        updated_by varchar(255) not null,
+        primary key (sync_id)
+    );
+
+    create table sync_outbox_central (
+        processed boolean not null,
+        retry_count integer,
+        status INTEGER,
+        sync_type INTEGER not null,
+        created_at timestamp(6) not null,
+        entity_id bigint,
+        sync_id bigint generated by default as identity,
+        updated_at timestamp(6) not null,
+        payload_id uuid,
+        entity_type varchar(50),
+        created_by varchar(255) not null,
+        error_message TEXT,
+        updated_by varchar(255) not null,
+        primary key (sync_id)
+    );
+
+    create table sync_outbox_device (
+        retry_count integer,
+        status INTEGER,
+        sync_type INTEGER not null,
+        confirmed_at timestamp(6),
+        created_at timestamp(6) not null,
+        pushed_at timestamp(6),
+        updated_at timestamp(6) not null,
+        entity_id uuid,
+        payload_id uuid,
+        sync_id uuid not null,
+        entity_type varchar(50),
+        created_by varchar(255) not null,
+        device_id varchar(255),
+        error_message TEXT,
+        failure_reason TEXT,
+        updated_by varchar(255) not null,
+        primary key (sync_id)
+    );
+
+    create table sync_payload_store (
+        storage_type INTEGER,
+        created_at timestamp(6) not null,
+        stored_at timestamp(6) not null,
+        updated_at timestamp(6) not null,
+        payload_id uuid not null,
+        created_by varchar(255) not null,
+        payload_ref TEXT,
+        updated_by varchar(255) not null,
+        payload_data jsonb,
+        primary key (payload_id)
+    );
+
+    create index idx_permit_holder_aep_number 
+       on permit_holder (aep_number);
+
+    create index idx_permit_zone_mapping_holder_id 
+       on permit_zone_mapping (holder_id);
+
+    alter table if exists device_health_event 
+       add constraint FKl9jk6ata0umnxr42fpaecew5x 
+       foreign key (device_id) 
+       references device_master;
+
+    alter table if exists face_template 
+       add constraint FKg96dkw7jvht3btm0ah3l6t2yn 
+       foreign key (holder_id) 
+       references permit_holder;
+
+    alter table if exists master_gate 
+       add constraint FKshoicd0n10c02oa3voi6xinwr 
+       foreign key (zone_id) 
+       references master_zone;
+
+    alter table if exists master_terminal 
+       add constraint FKdrt3448jjc63b6gpw2nrmwgm0 
+       foreign key (airport_id) 
+       references master_airport;
+
+    alter table if exists master_zone 
+       add constraint FKk9aowanym6dgj96nc5ogp24kw 
+       foreign key (terminal_id) 
+       references master_terminal;
+
+    alter table if exists permit_zone_mapping 
+       add constraint FKcj45wk2yrq3u4qx1yjorx6k0h 
+       foreign key (holder_id) 
+       references permit_holder;
+
+    alter table if exists permit_zone_mapping 
+       add constraint FK1pta4pi02ase8hammlk84tccs 
+       foreign key (zone_id) 
+       references master_zone;
+
+    alter table if exists sync_inbox_central 
+       add constraint FK3nekp22oeydy66s2wyun2v270 
+       foreign key (payload_id) 
+       references sync_payload_store;
+
+    alter table if exists sync_inbox_device 
+       add constraint FKs1b4sh9rt8ed7ktjk7ghml612 
+       foreign key (payload_id) 
+       references sync_payload_store;
+
+    alter table if exists sync_outbox_central 
+       add constraint FKoia59h6uvsg2tryula43fyqyp 
+       foreign key (payload_id) 
+       references sync_payload_store;
+
+    alter table if exists sync_outbox_device 
+       add constraint FKq13hs8il3cu4dt71phx5b0ipm 
+       foreign key (device_id) 
+       references device_master;
+
+    alter table if exists sync_outbox_device 
+       add constraint FKge7fgcs3n0l5k6xahnt4976ic 
+       foreign key (payload_id) 
+       references sync_payload_store;
+
+    create table access_log (
+        decision INTEGER,
+        event_type INTEGER,
+        is_synced boolean,
+        match_score numeric(5,2),
+        punch_type integer,
+        created_at timestamp(6) not null,
+        event_time timestamp(6),
+        updated_at timestamp(6) not null,
+        access_id uuid not null,
+        aep_number varchar(50),
+        door_id varchar(50),
+        terminal_code varchar(50),
+        txn_Id varchar(50),
+        zone varchar(50),
+        deny_reason varchar(100),
+        device_id varchar(100),
+        device_serial_no varchar(100),
+        created_by varchar(255) not null,
+        updated_by varchar(255) not null,
+        primary key (access_id)
+    );
+
+    create table audit_event (
+        created_at timestamp(6) not null,
+        timestamp timestamp(6),
+        updated_at timestamp(6) not null,
+        audit_id uuid not null,
+        entity_id uuid,
+        entity varchar(50),
+        action varchar(100),
+        actor varchar(100),
+        created_by varchar(255) not null,
+        remarks TEXT,
+        updated_by varchar(255) not null,
+        primary key (audit_id)
+    );
+
+    create table device_health_event (
+        severity INTEGER,
+        created_at timestamp(6) not null,
+        event_time timestamp(6),
+        updated_at timestamp(6) not null,
+        event_id uuid not null,
+        event_type varchar(50),
+        created_by varchar(255) not null,
+        details TEXT,
+        device_id varchar(255),
+        updated_by varchar(255) not null,
+        primary key (event_id)
+    );
+
+    create table device_master (
+        is_synced boolean,
+        status INTEGER,
+        created_at timestamp(6) not null,
+        updated_Date_Time timestamp(6),
+        updated_at timestamp(6) not null,
+        device_Category varchar(50),
+        firmware_version varchar(50),
+        model varchar(50),
+        sdk_Version varchar(50),
+        terminal_code varchar(50),
+        zone_code varchar(50),
+        device_Name varchar(100),
+        device_Type varchar(100),
+        device_serial_no varchar(100),
+        created_by varchar(255) not null,
+        device_id varchar(255) not null,
+        updated_by varchar(255) not null,
+        primary key (device_id),
+        constraint uk_device_serial_no unique (device_serial_no)
+    );
+
+    create table face_template (
+        created_at timestamp(6) not null,
+        updated_at timestamp(6) not null,
+        holder_id uuid,
+        template_id uuid not null,
+        algorithm_version varchar(50),
+        template_hash varchar(256),
+        created_by varchar(255) not null,
+        updated_by varchar(255) not null,
+        aep_photo oid,
+        encrypted_template oid,
+        primary key (template_id)
+    );
+
+    create table master_airport (
+        is_synced boolean,
+        status INTEGER,
+        created_at timestamp(6) not null,
+        updated_at timestamp(6) not null,
+        airport_code varchar(10) not null,
+        airport_id uuid not null,
+        city varchar(100),
+        state varchar(100),
+        airport_name varchar(150),
+        created_by varchar(255) not null,
+        updated_by varchar(255) not null,
+        primary key (airport_id),
+        constraint uk_master_airport_code unique (airport_code)
+    );
+
+    create table master_gate (
+        status INTEGER,
+        created_at timestamp(6) not null,
+        updated_at timestamp(6) not null,
+        gate_id uuid not null,
+        zone_id uuid,
+        gate_code varchar(20) not null,
+        gate_type varchar(30),
+        created_by varchar(255) not null,
+        updated_by varchar(255) not null,
+        primary key (gate_id)
+    );
+
+    create table master_terminal (
+        is_synced boolean,
+        status INTEGER,
+        created_at timestamp(6) not null,
+        updated_at timestamp(6) not null,
+        airport_id uuid,
+        terminal_id uuid not null,
+        terminal_code varchar(20) not null,
+        terminal_name varchar(100),
+        created_by varchar(255) not null,
+        updated_by varchar(255) not null,
+        primary key (terminal_id)
+    );
+
+    create table master_zone (
+        status INTEGER,
+        created_at timestamp(6) not null,
+        updated_at timestamp(6) not null,
+        zone_code varchar(10) not null,
+        terminal_id uuid,
+        zone_id uuid not null,
+        zone_name varchar(150),
+        created_by varchar(255) not null,
+        updated_by varchar(255) not null,
+        primary key (zone_id)
+    );
+
+    create table permit_holder (
+        aep_gender varchar(1),
+        aep_type INTEGER,
+        is_synced boolean not null,
+        status INTEGER,
+        validity_from date,
+        validity_to date,
+        created_at timestamp(6) not null,
+        updated_at timestamp(6) not null,
+        aep_number varchar(10) not null unique,
+        airport_code varchar(10),
+        holder_id uuid not null,
+        user_id varchar(100) not null,
+        aep_designation varchar(150),
+        aep_name varchar(150),
+        created_by varchar(255) not null,
+        updated_by varchar(255) not null,
+        primary key (holder_id)
+    );
+
+    create table permit_zone_mapping (
+        created_at timestamp(6) not null,
+        updated_at timestamp(6) not null,
+        holder_id uuid not null,
+        mapping_id uuid not null,
+        zone_id uuid not null,
+        device_ids varchar(1000),
+        created_by varchar(255) not null,
+        updated_by varchar(255) not null,
+        primary key (mapping_id),
+        unique (holder_id, zone_id)
+    );
+
+    create table security_alert (
+        is_synced boolean,
+        severity INTEGER,
+        created_at timestamp(6) not null,
+        raised_time timestamp(6),
+        updated_at timestamp(6) not null,
+        alert_id uuid not null,
+        alert_type varchar(50),
+        terminal_code varchar(50),
+        txn_id varchar(50),
+        zone_code varchar(50),
+        device_id varchar(100),
+        device_serial_no varchar(100),
+        created_by varchar(255) not null,
+        description TEXT,
+        updated_by varchar(255) not null,
+        primary key (alert_id)
+    );
+
+    create table sync_inbox_central (
+        is_synced boolean not null,
+        processed boolean not null,
+        sync_type INTEGER not null,
+        created_at timestamp(6) not null,
+        updated_at timestamp(6) not null,
+        payload_id uuid,
+        sync_id uuid not null,
+        source varchar(50),
+        created_by varchar(255) not null,
+        error_message TEXT,
+        updated_by varchar(255) not null,
+        primary key (sync_id)
+    );
+
+    create table sync_inbox_device (
+        is_synced boolean not null,
+        processed boolean not null,
+        processing_status INTEGER,
+        sync_type INTEGER not null,
+        created_at timestamp(6) not null,
+        processed_at timestamp(6),
+        received_at timestamp(6) not null,
+        sync_id bigint generated by default as identity,
+        updated_at timestamp(6) not null,
+        payload_id uuid,
+        entity_type varchar(50) not null,
+        created_by varchar(255) not null,
+        error_message TEXT,
+        failure_reason TEXT,
+        updated_by varchar(255) not null,
+        primary key (sync_id)
+    );
+
+    create table sync_outbox_central (
+        processed boolean not null,
+        retry_count integer,
+        status INTEGER,
+        sync_type INTEGER not null,
+        created_at timestamp(6) not null,
+        entity_id bigint,
+        sync_id bigint generated by default as identity,
+        updated_at timestamp(6) not null,
+        payload_id uuid,
+        entity_type varchar(50),
+        created_by varchar(255) not null,
+        error_message TEXT,
+        updated_by varchar(255) not null,
+        primary key (sync_id)
+    );
+
+    create table sync_outbox_device (
+        retry_count integer,
+        status INTEGER,
+        sync_type INTEGER not null,
+        confirmed_at timestamp(6),
+        created_at timestamp(6) not null,
+        pushed_at timestamp(6),
+        updated_at timestamp(6) not null,
+        entity_id uuid,
+        payload_id uuid,
+        sync_id uuid not null,
+        entity_type varchar(50),
+        created_by varchar(255) not null,
+        device_id varchar(255),
+        error_message TEXT,
+        failure_reason TEXT,
+        updated_by varchar(255) not null,
+        primary key (sync_id)
+    );
+
+    create table sync_payload_store (
+        storage_type INTEGER,
+        created_at timestamp(6) not null,
+        stored_at timestamp(6) not null,
+        updated_at timestamp(6) not null,
+        payload_id uuid not null,
+        created_by varchar(255) not null,
+        payload_ref TEXT,
+        updated_by varchar(255) not null,
+        payload_data jsonb,
+        primary key (payload_id)
+    );
+
+    create index idx_permit_holder_aep_number 
+       on permit_holder (aep_number);
+
+    create index idx_permit_zone_mapping_holder_id 
+       on permit_zone_mapping (holder_id);
+
+    alter table if exists device_health_event 
+       add constraint FKl9jk6ata0umnxr42fpaecew5x 
+       foreign key (device_id) 
+       references device_master;
+
+    alter table if exists face_template 
+       add constraint FKg96dkw7jvht3btm0ah3l6t2yn 
+       foreign key (holder_id) 
+       references permit_holder;
+
+    alter table if exists master_gate 
+       add constraint FKshoicd0n10c02oa3voi6xinwr 
+       foreign key (zone_id) 
+       references master_zone;
+
+    alter table if exists master_terminal 
+       add constraint FKdrt3448jjc63b6gpw2nrmwgm0 
+       foreign key (airport_id) 
+       references master_airport;
+
+    alter table if exists master_zone 
+       add constraint FKk9aowanym6dgj96nc5ogp24kw 
+       foreign key (terminal_id) 
+       references master_terminal;
+
+    alter table if exists permit_zone_mapping 
+       add constraint FKcj45wk2yrq3u4qx1yjorx6k0h 
+       foreign key (holder_id) 
+       references permit_holder;
+
+    alter table if exists permit_zone_mapping 
+       add constraint FK1pta4pi02ase8hammlk84tccs 
+       foreign key (zone_id) 
+       references master_zone;
+
+    alter table if exists sync_inbox_central 
+       add constraint FK3nekp22oeydy66s2wyun2v270 
+       foreign key (payload_id) 
+       references sync_payload_store;
+
+    alter table if exists sync_inbox_device 
+       add constraint FKs1b4sh9rt8ed7ktjk7ghml612 
+       foreign key (payload_id) 
+       references sync_payload_store;
+
+    alter table if exists sync_outbox_central 
+       add constraint FKoia59h6uvsg2tryula43fyqyp 
+       foreign key (payload_id) 
+       references sync_payload_store;
+
+    alter table if exists sync_outbox_device 
+       add constraint FKq13hs8il3cu4dt71phx5b0ipm 
+       foreign key (device_id) 
+       references device_master;
+
+    alter table if exists sync_outbox_device 
+       add constraint FKge7fgcs3n0l5k6xahnt4976ic 
+       foreign key (payload_id) 
+       references sync_payload_store;
+
+    create table access_log (
+        decision INTEGER,
+        event_type INTEGER,
+        is_synced boolean,
+        match_score numeric(5,2),
+        punch_type integer,
+        created_at timestamp(6) not null,
+        event_time timestamp(6),
+        updated_at timestamp(6) not null,
+        access_id uuid not null,
+        aep_number varchar(50),
+        door_id varchar(50),
+        terminal_code varchar(50),
+        txn_Id varchar(50),
+        zone varchar(50),
+        deny_reason varchar(100),
+        device_id varchar(100),
+        device_serial_no varchar(100),
+        created_by varchar(255) not null,
+        updated_by varchar(255) not null,
+        primary key (access_id)
+    );
+
+    create table audit_event (
+        created_at timestamp(6) not null,
+        timestamp timestamp(6),
+        updated_at timestamp(6) not null,
+        audit_id uuid not null,
+        entity_id uuid,
+        entity varchar(50),
+        action varchar(100),
+        actor varchar(100),
+        created_by varchar(255) not null,
+        remarks TEXT,
+        updated_by varchar(255) not null,
+        primary key (audit_id)
+    );
+
+    create table device_health_event (
+        severity INTEGER,
+        created_at timestamp(6) not null,
+        event_time timestamp(6),
+        updated_at timestamp(6) not null,
+        event_id uuid not null,
+        event_type varchar(50),
+        created_by varchar(255) not null,
+        details TEXT,
+        device_id varchar(255),
+        updated_by varchar(255) not null,
+        primary key (event_id)
+    );
+
+    create table device_master (
+        is_synced boolean,
+        status INTEGER,
+        created_at timestamp(6) not null,
+        updated_Date_Time timestamp(6),
+        updated_at timestamp(6) not null,
+        device_Category varchar(50),
+        firmware_version varchar(50),
+        model varchar(50),
+        sdk_Version varchar(50),
+        terminal_code varchar(50),
+        zone_code varchar(50),
+        device_Name varchar(100),
+        device_Type varchar(100),
+        device_serial_no varchar(100),
+        created_by varchar(255) not null,
+        device_id varchar(255) not null,
+        updated_by varchar(255) not null,
+        primary key (device_id),
+        constraint uk_device_serial_no unique (device_serial_no)
+    );
+
+    create table face_template (
+        created_at timestamp(6) not null,
+        updated_at timestamp(6) not null,
+        holder_id uuid,
+        template_id uuid not null,
+        algorithm_version varchar(50),
+        template_hash varchar(256),
+        created_by varchar(255) not null,
+        updated_by varchar(255) not null,
+        aep_photo oid,
+        encrypted_template oid,
+        primary key (template_id)
+    );
+
+    create table master_airport (
+        is_synced boolean,
+        status INTEGER,
+        created_at timestamp(6) not null,
+        updated_at timestamp(6) not null,
+        airport_code varchar(10) not null,
+        airport_id uuid not null,
+        city varchar(100),
+        state varchar(100),
+        airport_name varchar(150),
+        created_by varchar(255) not null,
+        updated_by varchar(255) not null,
+        primary key (airport_id),
+        constraint uk_master_airport_code unique (airport_code)
+    );
+
+    create table master_gate (
+        status INTEGER,
+        created_at timestamp(6) not null,
+        updated_at timestamp(6) not null,
+        gate_id uuid not null,
+        zone_id uuid,
+        gate_code varchar(20) not null,
+        gate_type varchar(30),
+        created_by varchar(255) not null,
+        updated_by varchar(255) not null,
+        primary key (gate_id)
+    );
+
+    create table master_terminal (
+        is_synced boolean,
+        status INTEGER,
+        created_at timestamp(6) not null,
+        updated_at timestamp(6) not null,
+        airport_id uuid,
+        terminal_id uuid not null,
+        terminal_code varchar(20) not null,
+        terminal_name varchar(100),
+        created_by varchar(255) not null,
+        updated_by varchar(255) not null,
+        primary key (terminal_id)
+    );
+
+    create table master_zone (
+        status INTEGER,
+        created_at timestamp(6) not null,
+        updated_at timestamp(6) not null,
+        zone_code varchar(10) not null,
+        terminal_id uuid,
+        zone_id uuid not null,
+        zone_name varchar(150),
+        created_by varchar(255) not null,
+        updated_by varchar(255) not null,
+        primary key (zone_id)
+    );
+
+    create table permit_holder (
+        aep_gender varchar(1),
+        aep_type INTEGER,
+        is_synced boolean not null,
+        status INTEGER,
+        validity_from date,
+        validity_to date,
+        created_at timestamp(6) not null,
+        updated_at timestamp(6) not null,
+        aep_number varchar(10) not null unique,
+        airport_code varchar(10),
+        holder_id uuid not null,
+        user_id varchar(100) not null,
+        aep_designation varchar(150),
+        aep_name varchar(150),
+        created_by varchar(255) not null,
+        updated_by varchar(255) not null,
+        primary key (holder_id)
+    );
+
+    create table permit_zone_mapping (
+        created_at timestamp(6) not null,
+        updated_at timestamp(6) not null,
+        holder_id uuid not null,
+        mapping_id uuid not null,
+        zone_id uuid not null,
+        device_ids varchar(1000),
+        created_by varchar(255) not null,
+        updated_by varchar(255) not null,
+        primary key (mapping_id),
+        unique (holder_id, zone_id)
+    );
+
+    create table security_alert (
+        is_synced boolean,
+        severity INTEGER,
+        created_at timestamp(6) not null,
+        raised_time timestamp(6),
+        updated_at timestamp(6) not null,
+        alert_id uuid not null,
+        alert_type varchar(50),
+        terminal_code varchar(50),
+        txn_id varchar(50),
+        zone_code varchar(50),
+        device_id varchar(100),
+        device_serial_no varchar(100),
+        created_by varchar(255) not null,
+        description TEXT,
+        updated_by varchar(255) not null,
+        primary key (alert_id)
+    );
+
+    create table sync_inbox_central (
+        is_synced boolean not null,
+        processed boolean not null,
+        sync_type INTEGER not null,
+        created_at timestamp(6) not null,
+        updated_at timestamp(6) not null,
+        payload_id uuid,
+        sync_id uuid not null,
+        source varchar(50),
+        created_by varchar(255) not null,
+        error_message TEXT,
+        updated_by varchar(255) not null,
+        primary key (sync_id)
+    );
+
+    create table sync_inbox_device (
+        is_synced boolean not null,
+        processed boolean not null,
+        processing_status INTEGER,
+        sync_type INTEGER not null,
+        created_at timestamp(6) not null,
+        processed_at timestamp(6),
+        received_at timestamp(6) not null,
+        sync_id bigint generated by default as identity,
+        updated_at timestamp(6) not null,
+        payload_id uuid,
+        entity_type varchar(50) not null,
+        created_by varchar(255) not null,
+        error_message TEXT,
+        failure_reason TEXT,
+        updated_by varchar(255) not null,
+        primary key (sync_id)
+    );
+
+    create table sync_outbox_central (
+        processed boolean not null,
+        retry_count integer,
+        status INTEGER,
+        sync_type INTEGER not null,
+        created_at timestamp(6) not null,
+        entity_id bigint,
+        sync_id bigint generated by default as identity,
+        updated_at timestamp(6) not null,
+        payload_id uuid,
+        entity_type varchar(50),
+        created_by varchar(255) not null,
+        error_message TEXT,
+        updated_by varchar(255) not null,
+        primary key (sync_id)
+    );
+
+    create table sync_outbox_device (
+        retry_count integer,
+        status INTEGER,
+        sync_type INTEGER not null,
+        confirmed_at timestamp(6),
+        created_at timestamp(6) not null,
+        pushed_at timestamp(6),
+        updated_at timestamp(6) not null,
+        entity_id uuid,
+        payload_id uuid,
+        sync_id uuid not null,
+        entity_type varchar(50),
+        created_by varchar(255) not null,
+        device_id varchar(255),
+        error_message TEXT,
+        failure_reason TEXT,
+        updated_by varchar(255) not null,
+        primary key (sync_id)
+    );
+
+    create table sync_payload_store (
+        storage_type INTEGER,
+        created_at timestamp(6) not null,
+        stored_at timestamp(6) not null,
+        updated_at timestamp(6) not null,
+        payload_id uuid not null,
+        created_by varchar(255) not null,
+        payload_ref TEXT,
+        updated_by varchar(255) not null,
+        payload_data jsonb,
+        primary key (payload_id)
+    );
+
+    create index idx_permit_holder_aep_number 
+       on permit_holder (aep_number);
+
+    create index idx_permit_zone_mapping_holder_id 
+       on permit_zone_mapping (holder_id);
+
+    alter table if exists device_health_event 
+       add constraint FKl9jk6ata0umnxr42fpaecew5x 
+       foreign key (device_id) 
+       references device_master;
+
+    alter table if exists face_template 
+       add constraint FKg96dkw7jvht3btm0ah3l6t2yn 
+       foreign key (holder_id) 
+       references permit_holder;
+
+    alter table if exists master_gate 
+       add constraint FKshoicd0n10c02oa3voi6xinwr 
+       foreign key (zone_id) 
+       references master_zone;
+
+    alter table if exists master_terminal 
+       add constraint FKdrt3448jjc63b6gpw2nrmwgm0 
+       foreign key (airport_id) 
+       references master_airport;
+
+    alter table if exists master_zone 
+       add constraint FKk9aowanym6dgj96nc5ogp24kw 
+       foreign key (terminal_id) 
+       references master_terminal;
+
+    alter table if exists permit_zone_mapping 
+       add constraint FKcj45wk2yrq3u4qx1yjorx6k0h 
+       foreign key (holder_id) 
+       references permit_holder;
+
+    alter table if exists permit_zone_mapping 
+       add constraint FK1pta4pi02ase8hammlk84tccs 
+       foreign key (zone_id) 
+       references master_zone;
+
+    alter table if exists sync_inbox_central 
+       add constraint FK3nekp22oeydy66s2wyun2v270 
+       foreign key (payload_id) 
+       references sync_payload_store;
+
+    alter table if exists sync_inbox_device 
+       add constraint FKs1b4sh9rt8ed7ktjk7ghml612 
+       foreign key (payload_id) 
+       references sync_payload_store;
+
+    alter table if exists sync_outbox_central 
+       add constraint FKoia59h6uvsg2tryula43fyqyp 
+       foreign key (payload_id) 
+       references sync_payload_store;
+
+    alter table if exists sync_outbox_device 
+       add constraint FKq13hs8il3cu4dt71phx5b0ipm 
+       foreign key (device_id) 
+       references device_master;
+
+    alter table if exists sync_outbox_device 
+       add constraint FKge7fgcs3n0l5k6xahnt4976ic 
+       foreign key (payload_id) 
+       references sync_payload_store;

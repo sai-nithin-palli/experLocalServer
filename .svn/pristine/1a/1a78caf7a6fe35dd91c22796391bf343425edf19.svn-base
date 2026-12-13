@@ -1,0 +1,84 @@
+//package com.dgca.bcas.dto.request;
+//
+//import java.time.LocalDateTime;
+//import java.util.List;
+//
+//import com.fasterxml.jackson.annotation.JsonFormat;
+//
+//import jakarta.validation.Valid;
+//import jakarta.validation.constraints.NotBlank;
+//import jakarta.validation.constraints.Pattern;
+//import lombok.AllArgsConstructor;
+//import lombok.Data;
+//import lombok.NoArgsConstructor;
+//import lombok.experimental.SuperBuilder;
+//
+//@Data
+//@NoArgsConstructor
+//@AllArgsConstructor
+//@SuperBuilder
+//public class AEPSyncRequestDTO {
+//
+//    @NotBlank(message = "AEP number is required")
+//    @Pattern(regexp = "^[a-zA-Z0-9]+$", message = "AEP number must be alphanumeric only")
+//    private String aepNumber;
+//    
+//    private String aepName;
+//    
+//    private String aepDesignation;
+//    
+//    @Pattern(regexp = "^(M|F|U)$",
+//            message = "Gender must be M, F, or U")
+//    private String aepGender;
+//
+//    private String aepPhoto;
+//    
+//    @Pattern(regexp = "^(TEMP|PERMANANT)$",
+//            message = "AEP type must be TEMP or PERMANANT")
+//    private String aepType;
+//
+//    @NotBlank(message = "Transaction type is required")
+//    @Pattern(regexp = "^(ADD|UPDATE|DELETE)$",
+//            message = "Transaction type must be ADD, UPDATE or DELETE")
+//    private String transactionType;
+//
+//    @Pattern(regexp = "^[a-zA-Z0-9]*$",
+//            message = "User ID must be alphanumeric only")
+//    private String userId;
+//
+//    @Pattern(regexp = "^(ACTIVE|REVOKE|SUSPEND)?$",
+//            message = "AEP status must be ACTIVE, INACTIVE or SUSPENDED")
+//    private String status;                                             //changed to status
+//
+//    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
+//    private LocalDateTime validityFrom;
+// 
+//    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
+//    private LocalDateTime validityTo;
+// 
+//
+//    private String faceEmbeddings;
+//    
+//    private String airport;
+//    
+//
+////    @Size(max = 150, message = "Holder name must not exceed 150 characters")
+////    @Pattern(regexp = "^[a-zA-Z\\s]*$",
+////            message = "Holder name must contain letters and spaces only")
+////    private String holderName;
+////
+////    @Size(max = 150, message = "Entity name must not exceed 150 characters")
+////    @Pattern(regexp = "^[a-zA-Z0-9\\s]*$",
+////            message = "Entity name must contain letters, numbers and spaces only")
+////    private String entityName;
+////
+////    private String employmentType;
+////
+////    @Size(max = 50, message = "Nationality must not exceed 50 characters")
+////    @Pattern(regexp = "^[a-zA-Z\\s]*$",
+////            message = "Nationality must contain letters and spaces only")
+////    private String nationality;
+//
+//    @Valid
+//    private List<AEPTerminalRequestDTO> terminals;
+//}

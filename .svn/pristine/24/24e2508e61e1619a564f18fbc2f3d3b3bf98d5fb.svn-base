@@ -1,0 +1,31 @@
+//package com.dgca.bcas.dto.request;
+//
+//import java.time.LocalDateTime;
+//
+//import com.dgca.bcas.enums.SeverityLevel;
+//
+//import lombok.AllArgsConstructor;
+//import lombok.Builder;
+//import lombok.Data;
+//import lombok.NoArgsConstructor;
+//
+//@Data
+//@Builder
+//@NoArgsConstructor
+//@AllArgsConstructor
+//public class AlertDTO 
+//{
+//
+//	//required fields
+//    private String txnId;
+//	private String deviceId;
+//	private String alertType;
+//	private LocalDateTime raisedTime;
+//
+//	//optional fields
+//	private String deviceSerialNo;
+//	private String terminalCode;
+//	private String zoneCode;
+//	private SeverityLevel severity;
+//	private String description;
+//}

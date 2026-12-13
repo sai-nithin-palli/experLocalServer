@@ -1,0 +1,26 @@
+package com.dgca.bcas.service;
+
+import org.springframework.stereotype.Service;
+
+import com.dgca.bcas.dto.request.AccessLogDTO;
+import com.dgca.bcas.dto.response.AccessLogSyncResponseDTO;
+
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+
+@Slf4j
+@Service
+@RequiredArgsConstructor
+public class AccessLogSyncService 
+{
+    private final SyncIngestionService syncIngestionService;
+    public AccessLogSyncResponseDTO syncAccessLogData(AccessLogDTO request)
+    {
+    	log.info("Came to Access Log Controller");
+//        log.info("syncAccessLogData started: requestId={} | logCount={}",
+//                request.getRequestId(),
+//                request.getLogs().size());
+
+        return syncIngestionService.processAccessLogSync(request);
+    }
+}

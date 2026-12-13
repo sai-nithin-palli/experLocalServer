@@ -1,0 +1,435 @@
+================================================================================
+ BCAS LOCAL SERVER - WHAT WAS CHANGED AND WHY
+ Plain-language explanation
+ Date: 17 August 2026
+================================================================================
+
+--------------------------------------------------------------------------------
+ PART 1 - WHAT THIS APPLICATION ACTUALLY DOES
+--------------------------------------------------------------------------------
+
+Think of the Local Server as a POST OFFICE sitting inside an airport.
+
+  - On one side is the CENTRAL SERVER (the government / DGCA head office).
+  - On the other side is the VENDOR SERVER (the company whose face-scanning
+    machines are installed at the airport gates).
+
+These two never talk to each other directly. Everything passes through us.
+
+Our job is deliberately simple. We do NOT open the letters. We receive a sealed
+envelope, check that the seal is genuine, put OUR OWN seal on it, and pass it
+along. We also keep a copy of every envelope in our filing cabinet (the
+database) so nothing is lost if the other side is temporarily down.
+
+Two important ideas that come up again and again:
+
+  THE SEAL (called a "signature")
+  Every message arrives with a wax seal. Only the real sender can make that
+  seal, and we can check it without being able to fake it. If the seal is wrong,
+  we reject the message. This is how we know a message really came from Central
+  and not from an impostor.
+
+  THE KEYS
+  To check a seal you need the sender's "public key" - like having a picture of
+  their official stamp so you can compare. To MAKE your own seal you need your
+  "private key" - which must never leave our server. There is also a "secret
+  key", which is a shared password both sides know, used to scramble the
+  contents of the envelope.
+
+  Keys get replaced from time to time (called "rotation"). Each generation of
+  keys has a VERSION NAME, like "CEN_VER_01". Both sides must agree on which
+  version is being used, or nothing works.
+
+--------------------------------------------------------------------------------
+ PART 2 - THE SERIOUS PROBLEMS THAT WERE FOUND AND FIXED
+--------------------------------------------------------------------------------
+
+1. THE FRONT DOOR FOR KEYS WAS UNLOCKED
+   ------------------------------------
+   There is an entry point called /setEncryptionKey. This is how Central and the
+   Vendor hand us their new keys.
+
+   The security guard was told to watch a door called
+   "/keyManagement/setEncryptionKey" - but the actual door was named
+   "/setEncryptionKey". Two different names. So the guard was standing in front
+   of a wall, watching nothing, while the real door had nobody on it.
+
+   In practice the door was also jammed shut (it rejected every request for an
+   unrelated reason), so nothing bad got through. But it was one small change
+   away from letting anyone hand us fake keys.
+
+   FIXED: the guard now watches the correct door. Tested: an unsealed request is
+   now properly turned away.
+
+2. WE WERE ASKING THE STRANGER TO CONFIRM THEIR OWN IDENTITY
+   --------------------------------------------------------
+   To check a seal, we first have to decide WHOSE stamp to compare it against -
+   Central's or the Vendor's. The old code read that answer from INSIDE the
+   sealed envelope. That is like asking a stranger "who are you?" and simply
+   believing the answer written on the letter they handed you.
+
+   FIXED: we now decide from the delivery label on the outside of the envelope
+   (a standard header the specification already requires). This is safe, because
+   the label only decides WHICH stamp we compare against - it cannot fake the
+   stamp itself.
+
+3. THE MASTER KEY CUPBOARD HAD NO LOCK
+   ----------------------------------
+   There is an internal tool called /addKey that our own team uses to type in
+   keys that were handed over in person (on paper, USB stick, etc.). It had no
+   password and no restrictions - anyone who could reach the server over the
+   network could have used it to insert their own keys and impersonate Central.
+
+   FIXED: /addKey can now only be used from the server itself. A request from
+   any other machine is refused.
+
+4. OUR OWN PRIVATE KEY WAS BEING WRITTEN INTO THE LOG FILE
+   -------------------------------------------------------
+   The log file (logs/BCAS.log) was recording our private key in full, plus the
+   complete contents of every message passing through. A log file is normally
+   readable by support staff, backup systems and monitoring tools. This means
+   our secret identity was effectively being published.
+
+   FIXED: logs now record only harmless facts - which key VERSION was used, how
+   many bytes the message was, and whether the seal checked out. No keys, no
+   message contents.
+
+5. THE PASSWORD THAT PROTECTS ALL OTHER PASSWORDS WAS TYPED INTO THE CODE
+   ---------------------------------------------------------------------
+   All keys are stored scrambled in the database. The password used to scramble
+   them was written directly in the source code, and the database password's own
+   unlocking password sat in the same settings file as the locked value itself -
+   like taping the safe combination to the safe door.
+
+   FIXED: both can now be supplied from outside the application (an environment
+   variable) so production never runs on the values checked into the code. The
+   old values remain the fallback, so nothing existing breaks.
+
+6. A HIDDEN BACK ROAD THAT SKIPPED THE SEAL
+   ----------------------------------------
+   Inside the alerts component there was an old, unused piece of code that sent
+   messages to Central WITHOUT any seal at all. Nothing called it today, but it
+   was one uncommented line away from becoming live.
+
+   FIXED: deleted.
+
+7. NO TIME LIMIT WHEN CALLING THE OTHER SIDE
+   -----------------------------------------
+   If Central or the Vendor accepted our connection but then went silent, we
+   would wait forever - permanently tying up one of our worker threads. Enough
+   of those and the application stops doing anything at all.
+
+   FIXED: 5 seconds to connect, 15 seconds to reply, then we give up and retry
+   later.
+
+8. AND A GUARD AGAINST THIS EVER HAPPENING AGAIN
+   ---------------------------------------------
+   Problem #1 was caused by two names drifting apart, silently. So on every
+   startup the application now cross-checks its own list of protected doors
+   against the doors that actually exist, and shouts loudly in the log if any
+   don't match.
+
+   It found one immediately: a door called /syncAirportData is on the protected
+   list but was switched off long ago. Harmless, but it proves the check works.
+
+--------------------------------------------------------------------------------
+ PART 3 - THE KEY VERSION PROBLEM YOU ASKED ABOUT
+--------------------------------------------------------------------------------
+
+You told us something important: Central treats its SECRET key and its PUBLIC
+key as ONE version. So "CEN_VER_01" means two keys, not one.
+
+The old code did not handle this. In three places it looked up a key by version
+name alone. With two keys sharing a version name, that search returns two
+results where the code expected one.
+
+The consequences would have been:
+
+  - Every sealed message from Central would have failed with an internal error,
+    because looking up their stamp returned two rows.
+  - When Central sent us their public key, the code would have found the secret
+    key already stored under that version, concluded "we already have this one",
+    and THROWN THE PUBLIC KEY AWAY without a word. We would then have been
+    unable to verify anything from them.
+
+FIXED: every key lookup now says WHICH KIND of key it wants, not just the
+version. The unsafe search methods were deleted entirely so they cannot be
+reintroduced by accident.
+
+Also, the database was supposed to enforce "no duplicate keys", but that rule
+referred to a column name that does not exist, so the database quietly refused
+to create it. There was NO duplicate protection at all. That is now in place and
+confirmed working.
+
+--------------------------------------------------------------------------------
+ PART 4 - "WHICH VERSION OF OUR KEY DO WE SIGN WITH?" (YOUR QUESTION)
+--------------------------------------------------------------------------------
+
+The honest answer for the old code: whichever of our keys was added to the
+database most recently - and it did not even check that the thing it picked up
+was a private key.
+
+This was a time bomb. To send our public key out to Central and the Vendor, we
+must store our own public key in the same table. The moment we did that, the
+code would have picked up the PUBLIC key, tried to sign with it, and failed.
+
+FIXED: it now specifically asks for our PRIVATE key. And when a new one is
+added, the old one is dropped from memory immediately - previously, replacing
+our own key required restarting the whole application.
+
+--------------------------------------------------------------------------------
+ PART 5 - SENDING KEYS ON TO THE OTHER SIDE (THE BIG MISSING PIECE)
+--------------------------------------------------------------------------------
+
+Here is what was missing. When the Vendor gives us a new key, Central also needs
+that key, and vice versa. The old code CREATED the to-do list for this ("send
+key X to Central") but nothing ever read the list. Every item sat there forever.
+
+This is also why a safety feature had to be left switched off. There is a check
+that says "don't forward a message until we're sure the recipient has the key it
+was scrambled with." Since keys were never actually sent, that check would have
+blocked absolutely everything.
+
+BUILT: a new background job that runs every 60 seconds and works through the
+list:
+
+  - A key from the Vendor gets sent to Central.
+  - A key from Central gets sent to the Vendor.
+  - One of our own keys gets sent to both.
+  - Our PRIVATE key is never sent anywhere. Ever.
+
+The rules for how it sends:
+
+  - The key being sent is scrambled using the password the RECIPIENT already
+    knows, and sealed with our own private key.
+  - A new key is never scrambled using itself - that would be like posting
+    someone a locked box with the key inside it.
+  - The very first shared password has to be exchanged in person, which is
+    exactly what the /addKey tool is for. Everything after that chains off it.
+  - If the other side is temporarily down, we wait and try again, with an
+    increasing gap between attempts (1 minute, 2, 4, 8...). After 5 failed
+    attempts we stop and flag it for a human.
+  - If the other side actively REJECTS the key, we don't retry - retrying can't
+    help. We mark it failed.
+
+KEYS HANDED OVER IN PERSON: as you asked, keys entered through /addKey are
+marked "already delivered" straight away, with a note saying they came from an
+in-person exchange rather than from the automated job. No message is sent for
+them - the other side already has them. This is what lets the safety check in
+the next section work.
+
+--------------------------------------------------------------------------------
+ PART 6 - "WHAT IF THEY USE A KEY WE DON'T HAVE YET?" (YOUR QUESTION)
+--------------------------------------------------------------------------------
+
+Your scenario: Central generates new keys, their attempt to send them to us
+fails, and then they start sending us real data scrambled with those new keys.
+We have no idea what those keys are.
+
+What used to happen: we rejected the data with a vague "unauthorised" message
+that looked identical to "your seal is wrong". Central would have gone hunting
+for a fault on their side that didn't exist. And nothing was recorded anywhere.
+
+We CANNOT accept the data. Without their public key we cannot prove the message
+is genuine, and accepting unverified data would defeat the whole point of the
+system. There is also a hard practical block: our filing cabinet requires every
+stored message to be linked to a key record, and if the key record doesn't
+exist, there is physically nothing to link it to.
+
+So instead we made the REFUSAL useful:
+
+  - "We have never seen your key version XYZ - send it to us via
+    setEncryptionKey, then resend this data." Clearly different from "your seal
+    is invalid", so nobody wastes time debugging the wrong thing.
+
+  - Two distinct reference codes (BCAS0117 and BCAS0118) so it can be looked up
+    and reported precisely.
+
+  - Crucially, the refusal uses a code that means "TRY AGAIN LATER" rather than
+    "THIS IS BROKEN, GIVE UP". This matters a great deal: both sides' software
+    treats "broken" as permanent and throws the data away. If we had used the
+    wrong code, Central would have DELETED access-log data that would have gone
+    through perfectly ten seconds later.
+
+  - Prevention: the key-sending job runs every 60 seconds, while data jobs run
+    every 30 minutes. Keys therefore almost always arrive well before any data
+    that depends on them.
+
+  - If it does happen, a human can type the key in directly via /addKey as an
+    emergency measure.
+
+--------------------------------------------------------------------------------
+ PART 7 - CHECKING THE FIXED VALUES THE SPECIFICATION DEMANDS
+--------------------------------------------------------------------------------
+
+The specification says every message from the Vendor must contain two fixed
+labels: the word "bcasterminal", and the name of the service being called.
+
+We were accepting anything at all. A Vendor could send the word "hello" and we
+would happily store it.
+
+Why this matters in practice: if the Vendor accidentally posts an ALERT message
+to the ACCESS LOG entry point, we currently reply "SUCCESS", file it under the
+wrong category, and the mistake only surfaces 30 minutes later as a confusing
+error in a background job - miles away from the real cause. Checking the label
+turns that into an immediate, obvious rejection at the front door.
+
+FIXED and tested: wrong label is now refused immediately with a clear message
+saying exactly what was expected. Extra spaces are tolerated, because the
+specification's own examples contain them.
+
+--------------------------------------------------------------------------------
+ PART 8 - THE TEST / DUMMY SERVERS
+--------------------------------------------------------------------------------
+
+For testing we need stand-ins for Central and the Vendor. Both existed but had
+been completely commented out - switched off - while the settings file still
+pointed at them. So out of the box, the application was calling addresses that
+did not exist.
+
+REBUILT, more compactly than before, and they can be switched between four
+behaviours to test how we cope: success, rejection, bad-request, and
+server-crash.
+
+One genuinely valuable addition: the dummy servers now CHECK OUR SEAL and report
+whether it was valid. This is the only way to prove our sealing method is
+correct BEFORE we go live with TCS. In testing it reported "signature valid:
+true" - so our sealing works.
+
+Safety note: these dummy servers are locked behind a setting called
+mock.enabled. THIS MUST BE SET TO FALSE IN PRODUCTION, otherwise the live server
+will start sending messages to itself instead of to Central.
+
+--------------------------------------------------------------------------------
+ PART 9 - TWO MORE BUGS FOUND WHILE TESTING
+--------------------------------------------------------------------------------
+
+These were not on the original list. They were found by actually running the
+application, and both were serious.
+
+1. THE "TRY AGAIN" vs "GIVE UP" LOGIC HAD NEVER WORKED
+   ---------------------------------------------------
+   Every background job contains careful code to tell apart two situations:
+
+     - "Central is down" -> stop, keep the data, try again later.
+     - "Central rejected this data" -> mark it failed, move to the next item.
+
+   All of that code was unreachable. A lower-level component was wrapping every
+   possible error into one generic error before the job could see it. So a
+   permanent rejection was being treated as "Central is down", and the job would
+   abandon the whole run and retry the same doomed item forever, every 30
+   minutes, indefinitely.
+
+   FIXED. This one had been quietly damaging behaviour all along.
+
+2. TURNING ON THE SAFETY CHECK BROKE ALL DATA TRANSFER
+   --------------------------------------------------
+   When we switched on the "does the recipient have this key?" check, every
+   single message immediately failed with a database error.
+
+   The reason: the key details were being loaded "lazily" - the application
+   fetched a placeholder and only went back to the database for the real details
+   when asked. But by then it had already closed its database connection.
+
+   This bug was invisible before, because with the check switched off nothing
+   ever asked for those details. Switching the check on - the very thing we set
+   out to do - exposed it.
+
+   FIXED by loading the key details up front, in four places. After the fix, all
+   test messages went through successfully.
+
+--------------------------------------------------------------------------------
+ PART 10 - HOW ALL OF THIS WAS VERIFIED
+--------------------------------------------------------------------------------
+
+Nothing here is "it compiles, so it must work". The application was started
+against a real database and driven with real cryptographic keys:
+
+  - Created genuine RSA key pairs and a shared password using standard tools.
+  - Registered them through /addKey. Confirmed a duplicate is rejected.
+  - Confirmed the database now stores a secret AND a public key under the same
+    version name and finds them correctly - the exact case that used to fail.
+  - Sealed a real access-log message and sent it in: accepted.
+  - Sent it with a bad "bcasterminal" label: refused with the right message.
+  - Sent it claiming an unknown key version: refused with the new clear message.
+  - Sent it claiming an unknown scrambling password: refused with "try again
+    later", not "give up".
+  - Performed a full key rotation through /setEncryptionKey, then watched the new
+    background job scramble it, seal it, send it onward, and get confirmation.
+    The dummy Central confirmed our seal was valid.
+  - Sent the same rotation twice: correctly treated as a duplicate, no error.
+  - Simulated Central crashing: the job correctly scheduled a retry with a
+    growing delay and recorded the reason.
+  - Switched on the safety check and confirmed access logs still flow all the way
+    through to Central.
+
+All test data was then removed from the local database, leaving it as found.
+
+--------------------------------------------------------------------------------
+ PART 11 - WHAT WAS DELIBERATELY LEFT ALONE
+--------------------------------------------------------------------------------
+
+1. THE SAFETY CHECK IS STILL SWITCHED OFF BY DEFAULT.
+   It is proven to work, but any key already in your database from before this
+   work has no "delivered" record. Switching it on today would freeze all data
+   transfer. A one-line database command to backfill those records is written
+   into the settings file with instructions. Run it, then switch the check on.
+
+2. THE VENDOR'S REAL ADDRESS IS STILL MISSING.
+   Everything currently points at the test servers. One address was previously
+   hard-coded as 192.168.178.166 - which looks like somebody's laptop. We need
+   the real address from the Vendor.
+
+3. THREE ITEMS SKIPPED TO KEEP THE CHANGE SMALL, as you asked:
+   - Support for more than one Vendor at the same airport (the system is
+     configured for one today, so this changes nothing yet).
+   - A dedicated table for logging "they used a key we don't have" incidents.
+     For now these are written to the log file with a clear code.
+   - Removing eight duplicated columns that store a key version as loose text
+     next to the proper database link. Harmless but untidy; a pure tidy-up best
+     done separately.
+
+4. NO NEW ENTRY POINTS WERE CREATED, as instructed. The new background job is
+   not an entry point - it CALLS the entry points Central and the Vendor already
+   provide.
+
+--------------------------------------------------------------------------------
+ PART 12 - TWO THINGS WE NEED FROM TCS
+--------------------------------------------------------------------------------
+
+1. THE SCRAMBLING FORMAT MUST BE AGREED IN WRITING.
+   Their document says the scrambling "starter value" travels in a separate
+   label on the envelope. Our code instead places it at the front of the
+   scrambled data itself. You have confirmed both sides will use our method -
+   but this needs to be written down and signed off by TCS, because their
+   document currently says otherwise, and their document is what both teams
+   build from. If they follow their own document, decryption will fail.
+
+2. ONE FIXED LABEL IS SELF-CONTRADICTORY IN THEIR DOCUMENT.
+   For the setDeviceKeySyncStatus message, their example shows one value and
+   their field table shows a different one. We have followed the example, since
+   it matches the message name. This must be confirmed, because we now REJECT
+   messages carrying the wrong value.
+
+Separately, their document has a number of other inconsistencies (misspellings,
+a field described as text but shown as a list, success examples that carry an
+error code). None block us, but they should be raised so both sides are building
+from the same understanding.
+
+--------------------------------------------------------------------------------
+ SUMMARY IN ONE PARAGRAPH
+--------------------------------------------------------------------------------
+
+The application's overall design was sound - it correctly acts as a sealed-mail
+relay between the government's server and the vendor's machines. What it had
+were serious gaps in the details: the entry point for receiving keys was
+unguarded, our own private key was being written into a log file, the internal
+key tool had no lock on it, and the code could not cope with the way Central
+groups its keys into versions. On top of that, the piece that passes keys along
+to the other side had been designed but never built, which in turn forced an
+important safety check to be left switched off. All of that is now fixed, built,
+and verified against a running system. Three small items were consciously
+deferred, one setting needs a database backfill before it is switched on, we need
+the vendor's real address, and two points need written confirmation from TCS.
+
+================================================================================

@@ -1,0 +1,24 @@
+package com.dgca.bcas.dto.request;
+
+import java.util.List;
+
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotEmpty;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+@Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+public class AepDeviceDetails
+{	
+	 @NotBlank(message = "Device code is required")
+	 private String deviceCode;
+	 
+	 @NotEmpty(message = "AEP list must not be empty")
+     private List<String> aepList;
+
+}

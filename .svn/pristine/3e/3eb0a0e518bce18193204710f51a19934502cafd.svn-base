@@ -1,0 +1,82 @@
+package com.dgca.bcas.service;
+import java.time.LocalDateTime;
+import java.util.List;
+
+import org.springframework.data.domain.PageRequest;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.dgca.bcas.dto.response.AccessLogCentralSyncResponse;
+import com.dgca.bcas.entity.sync.SyncInboxCentral;
+import com.dgca.bcas.entity.sync.SyncOutboxDevice;
+import com.dgca.bcas.enums.DeviceSyncStatus;
+import com.dgca.bcas.enums.ProcessingStatus;
+import com.dgca.bcas.repository.SyncInboxCentralRepository;
+import com.dgca.bcas.repository.SyncOutboxDeviceRepository;
+
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+
+@Slf4j
+@Service
+@RequiredArgsConstructor
+public class AEPService {
+
+    private final SyncOutboxDeviceRepository syncOutboxDeviceRepository;
+    private final SyncInboxCentralRepository syncInboxCentralRepository;
+
+    private static final int BATCH_SIZE = 100;
+
+    private static final boolean UNSYNCED_LOGS_STATUS = false;
+    private final SyncIngestionService syncIngestionService;
+    
+    @Transactional(readOnly = true)
+    public List<SyncInboxCentral> fetchByStatus(ProcessingStatus status, LocalDateTime cutoff, String entityType) {
+
+        return syncInboxCentralRepository.fetchByStatusAndEntityType(
+        		UNSYNCED_LOGS_STATUS,
+                status,
+                entityType,
+                cutoff,
+                PageRequest.of(0, BATCH_SIZE)
+        );
+    }
+    
+    @Transactional
+    public SyncOutboxDevice createOutboxEntry(SyncInboxCentral inbox) {
+
+        return syncOutboxDeviceRepository.save(
+                        SyncOutboxDevice.builder()
+                                .entityType(inbox.getEntityType())
+                                .entityId(inbox.getSyncId())
+                                .payload(inbox.getPayload())
+                                .syncType(inbox.getSyncType())
+                                .status(DeviceSyncStatus.PENDING)
+                                .processed(false)
+		                        .secretKeyVersion(inbox.getSecretKeyVersion())				                        
+//		                        .iv(inbox.getIv())
+                                .build()
+                );
+    }
+    
+    @Transactional
+    public void handleDeviceResponse(SyncInboxCentral inbox, SyncOutboxDevice outbox,AccessLogCentralSyncResponse response)
+    {
+    	log.info("[AEPService] Came to  handleDeviceResponse Method");
+    	if (response != null && response.getStatus() != null
+    	        && "SUCCESS".equalsIgnoreCase(response.getStatus().trim())) {
+    		
+            syncIngestionService.markCentralInboxProcessed(inbox.getSyncId());
+            syncIngestionService.markDeviceOutboxSuccess(outbox.getSyncId());
+
+            log.info("[AEPService] Successfully synced SyncId={}", inbox.getSyncId());
+            return;
+        }
+    	String errorMessage =response != null ? response.getErrorMessage(): "Null response received from device";
+        syncIngestionService.markCentralInboxFailed(inbox.getSyncId(), errorMessage);
+        syncIngestionService.markDeviceOutboxFailed(outbox.getSyncId(), errorMessage);
+
+        log.warn("[AEPService] Device returned FAILED for SyncId={} | Error={}",
+                inbox.getSyncId(), errorMessage);
+    }
+}

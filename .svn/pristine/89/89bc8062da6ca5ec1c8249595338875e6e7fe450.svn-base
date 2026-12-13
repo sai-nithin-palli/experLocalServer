@@ -1,0 +1,354 @@
+package com.dgca.bcas.scheduler;
+
+import java.time.LocalDateTime;
+import java.util.Collections;
+import java.util.List;
+
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Component;
+import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.web.client.HttpServerErrorException;
+import org.springframework.web.client.ResourceAccessException;
+import org.springframework.web.client.RestTemplate;
+
+import com.dgca.bcas.dto.request.AlertSyncRequestDTO;
+import com.dgca.bcas.dto.request.AlertsLogCentralRequest;
+import com.dgca.bcas.dto.response.AccessLogCentralSyncResponse;
+import com.dgca.bcas.dto.response.SecurityAlertCentralSyncResponse;
+import com.dgca.bcas.entity.sync.SyncInboxDevice;
+import com.dgca.bcas.entity.sync.SyncOutboxCentral;
+import com.dgca.bcas.enums.KeySource;
+import com.dgca.bcas.enums.ProcessingStatus;
+import com.dgca.bcas.exception.CentralServerUnavailableException;
+import com.dgca.bcas.security.SignedRestClient;
+import com.dgca.bcas.service.SecurityAlertService;
+import com.dgca.bcas.service.SyncIngestionService;
+import com.fasterxml.jackson.databind.ObjectMapper;
+
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+
+@Component
+@RequiredArgsConstructor
+@Slf4j
+public class SecurityAlertSyncScheduler {
+
+    private final SecurityAlertService securityAlertService;
+    private final RestTemplate restTemplate;
+    private final ObjectMapper objectMapper;
+    private final SyncIngestionService syncIngestionService;
+    private final SignedRestClient signedRestClient;
+
+    @Value("${central.server.security-alert.url}")
+    private String centralAlertSyncApi;
+    
+    private static final String DEVICE_SECURITY_ALERT_SYNC = "DEVICE_SECURITY_ALERT_SYNC";
+    private static final String sourceScheduler = "SecurityAlertSyncScheduler";
+    
+    @Scheduled(fixedDelayString = "${security.log.sync.delay}")
+    public void scheduleAlertSync() {
+
+        log.info("[SecurityAlertSyncScheduler] Triggered at {}", LocalDateTime.now());
+        LocalDateTime schedulerStartTime = LocalDateTime.now();
+        
+        try {
+            processReceivedRecords(schedulerStartTime);
+        } catch (CentralServerUnavailableException ex) {
+            log.warn("[SecurityAlertSyncScheduler] Central server unavailable during RECEIVED phase. " +
+                     "Skipping FAILED retry phase. Will retry next tick.");
+            return;
+        }
+
+        try {
+            processFailedRecords(schedulerStartTime);
+        } catch (CentralServerUnavailableException ex) {
+            log.warn("[SecurityAlertSyncScheduler] Central server unavailable during FAILED retry phase. " +
+                     "Will retry next tick.");
+        }
+
+        log.info("[SecurityAlertSyncScheduler] Execution finished at {}", LocalDateTime.now());
+    } 	
+    
+    
+    private void processReceivedRecords(LocalDateTime cutoff) {
+    	log.info("[SecurityAlertSyncScheduler] Came to ProcessReceivedRecords");
+
+        List<SyncInboxDevice> batch = securityAlertService.fetchByStatus(
+                ProcessingStatus.RECEIVED, cutoff, DEVICE_SECURITY_ALERT_SYNC
+        );
+
+        while (!batch.isEmpty()) {
+            log.info("[SecurityAlertSyncScheduler] RECEIVED phase — processing batch of {} alerts.", batch.size());
+
+            for (SyncInboxDevice inbox : batch) {
+                processInboxRecord(inbox);   // throws CentralServerUnavailableException → exits loop
+            }
+
+            batch = securityAlertService.fetchByStatus(ProcessingStatus.RECEIVED, cutoff, DEVICE_SECURITY_ALERT_SYNC);
+        }
+
+        log.info("[SecurityAlertSyncScheduler] RECEIVED phase complete.");
+    }
+
+    private void processFailedRecords(LocalDateTime cutoff) {
+    	log.info("[SecurityAlertSyncScheduler] Came to processFailedRecords");
+
+        List<SyncInboxDevice> batch = securityAlertService.fetchByStatus(
+                ProcessingStatus.FAILED, cutoff , DEVICE_SECURITY_ALERT_SYNC
+        );
+
+        if (batch.isEmpty()) {
+            log.info("[SecurityAlertSyncScheduler] FAILED retry phase — no alerts to retry.");
+            return;
+        }
+
+        log.info("[SecurityAlertSyncScheduler] FAILED retry phase — retrying batch of {} alerts.", batch.size());
+
+        for (SyncInboxDevice inbox : batch) {
+            processInboxRecord(inbox);       // throws CentralServerUnavailableException → exits loop
+        }
+
+        log.info("[SecurityAlertSyncScheduler] FAILED retry phase complete.");
+    }
+
+    public void processInboxRecord(SyncInboxDevice inbox) {
+    	log.info("[SecurityAlertSyncScheduler] Came to processInboxRecord for SyncId={}", inbox.getSyncId());
+        SyncOutboxCentral outbox = null;
+
+        try {
+        	AlertSyncRequestDTO payload = objectMapper.treeToValue(
+                    inbox.getPayload().getPayloadData(),
+                    AlertSyncRequestDTO.class
+            );
+
+            outbox = securityAlertService.createOutboxEntry(inbox, sourceScheduler);
+
+            AlertsLogCentralRequest request = AlertsLogCentralRequest.builder()
+                    .syncId(inbox.getSyncId())
+                    .payload(payload)
+                    .build();
+
+            AccessLogCentralSyncResponse response = pushToCentralServer(request, outbox);
+
+            securityAlertService.handleCentralResponse(inbox, outbox, response, sourceScheduler);
+
+        } catch (CentralServerUnavailableException ex) {
+            // server is down. Mark outbox FAILED for audit, inbox unchanged.
+            log.error("[SecurityAlertSyncScheduler] Server unavailable for SyncId={}. Stopping run.",
+                    inbox.getSyncId(), ex);
+            if (outbox != null) {
+                syncIngestionService.markCentralOutboxFailed(outbox.getSyncId(), ex.getMessage());
+            }
+            throw ex;   // propagates up to processReceivedRecords / processFailedRecords → stops run
+
+        } catch (Exception ex) {
+            // Permanent failure — bad data, deserialization error, 4xx
+            log.error("[SecurityAlertSyncScheduler] Permanent failure for SyncId={}. Marking FAILED and continuing.",
+                    inbox.getSyncId(), ex);
+            if (outbox != null) {
+                syncIngestionService.markCentralOutboxFailed(outbox.getSyncId(), ex.getMessage());
+            }
+            securityAlertService.markInboxFailed(inbox.getSyncId(), ex.getMessage());
+            // does NOT rethrow — continues to next record
+        }
+    }
+    
+    private AccessLogCentralSyncResponse pushToCentralServer(AlertsLogCentralRequest req, SyncOutboxCentral outbox) {
+        try {
+//            HttpHeaders headers = new HttpHeaders();
+//            headers.setContentType(MediaType.APPLICATION_JSON);
+//            HttpEntity<AlertSyncRequestDTO> request = new HttpEntity<>(req.getPayload(), headers);
+//
+//            ResponseEntity<AccessLogCentralSyncResponse> response = restTemplate.exchange(
+//            		centralAlertSyncApi,
+//                    HttpMethod.POST,
+//                    request,
+//                    AccessLogCentralSyncResponse.class
+//            );
+            ResponseEntity<AccessLogCentralSyncResponse> response = signedRestClient.post(
+            		centralAlertSyncApi,
+                    req.getPayload(),
+                    AccessLogCentralSyncResponse.class,
+                    KeySource.CENTRAL,
+                    outbox.getSecretKeyVersion());
+//                    outbox.getIv());
+
+            if (response.getBody() == null) {
+                log.error("[SecurityAlertSyncScheduler] Central server returned null response. Will retry next tick.");
+                throw new CentralServerUnavailableException("Central server returned null response for SyncId=" + req.getSyncId());
+            }
+
+            return response.getBody();
+
+        } catch (HttpClientErrorException ex) {
+        	log.error("[SecurityAlertSyncScheduler] Central server rejected request (4xx) SyncId={} status={} body={}",
+                    req.getSyncId(), ex.getStatusCode(), ex.getResponseBodyAsString());
+            throw new IllegalStateException("Central server rejected request: " + ex.getStatusCode(), ex);
+
+        } catch (HttpServerErrorException ex) {
+        	log.error("[SecurityAlertSyncScheduler] Central server error (5xx) SyncId={} status={}",req.getSyncId(), ex.getStatusCode());
+            throw new CentralServerUnavailableException("Central server 5xx error: " + ex.getStatusCode(), ex);
+
+        } catch (ResourceAccessException ex) {
+            log.error("[SecurityAlertSyncScheduler] Could not reach central server SyncId={}", req.getSyncId(), ex);
+            throw new CentralServerUnavailableException("Central server unreachable: " + ex.getMessage(), ex);
+        } catch (CentralServerUnavailableException ex) {
+            throw ex;
+        } catch (Exception ex) {
+            // Unknown
+            log.error("[SecurityAlertSyncScheduler] Unexpected error during push SyncId={}", req.getSyncId(), ex);
+            throw new CentralServerUnavailableException("Unexpected sync error: " + ex.getMessage(), ex );
+        }
+        
+    }
+    
+    
+    
+
+//    @Scheduled(fixedDelay = 10 * 60 * 1000) // 10 mins
+//    @Scheduled(fixedDelay=10000)
+//    public void scheduleSecurityAlertSync() {
+//        log.info("[SecurityAlertSyncScheduler] Triggered at {}", LocalDateTime.now());
+//
+//        LocalDateTime cutoff = LocalDateTime.now();
+//        Set<String> failedThisTick = new HashSet<>();
+//        int totalSent = 0;
+//        int totalFailed = 0;
+//
+//        try {
+//            List<SecurityAlert> batch = securityAlertService
+//                    .fetchUnsyncedAlerts(cutoff, failedThisTick);
+//
+//            while (!batch.isEmpty()) {
+//
+//                log.info("[SecurityAlertSyncScheduler] Processing batch of {} alerts.",
+//                        batch.size());
+//
+//                List<String> sentTxnIds = batch.stream()
+//                        .map(SecurityAlert::getTxnId)
+//                        .filter(Objects::nonNull)
+//                        .toList();
+//
+//                AlertSyncRequestDTO payload = buildPayload(batch);
+//                Long syncId = securityAlertService.savePayloadAndOutboxEntry(payload);
+//
+//                List<String> failedTxnIds = pushAndHandleFailure(payload, syncId);
+//
+//                securityAlertService.markSyncResults(sentTxnIds, failedTxnIds);
+//                securityAlertService.markOutboxSuccess(syncId);
+//
+//                totalSent += sentTxnIds.size();
+//                totalFailed += failedTxnIds.size();
+//
+//                if (!failedTxnIds.isEmpty()) {
+//                    failedThisTick.addAll(failedTxnIds);
+//                    log.warn("[SecurityAlertSyncScheduler] {} txnId(s) failed. " +
+//                            "Excluded from remaining batches this tick.",
+//                            failedTxnIds.size());
+//                }
+//
+//                batch = securityAlertService.fetchUnsyncedAlerts(cutoff, failedThisTick);
+//            }
+//
+//            log.info("[SecurityAlertSyncScheduler] Tick complete. " +
+//                    "Total sent: {}, Total failed: {}", totalSent, totalFailed);
+//
+//        } catch (Exception ex) {
+//            log.error("[SecurityAlertSyncScheduler] Unexpected failure. " +
+//                    "Will retry next tick.", ex);
+//        }
+//
+//        log.info("[SecurityAlertSyncScheduler] Execution finished at {}", LocalDateTime.now());
+//    }
+
+    // HTTP
+
+    private List<String> pushAndHandleFailure(AlertSyncRequestDTO payload, Long syncId) {
+        try {
+            return pushTocentralServer(payload);
+        } catch (IllegalStateException ex) {
+            log.error("[SecurityAlertSyncScheduler] Central push failed. " +
+                    "Stopping this tick. Remaining batches retry next tick.");
+            securityAlertService.markOutboxFailed(syncId, ex.getMessage());
+            throw ex;
+        }
+    }
+
+    private List<String> pushTocentralServer(AlertSyncRequestDTO payload) {
+        try {
+            HttpHeaders headers = new HttpHeaders();
+            headers.setContentType(MediaType.APPLICATION_JSON);
+            HttpEntity<AlertSyncRequestDTO> request = new HttpEntity<>(payload, headers);
+
+            ResponseEntity<SecurityAlertCentralSyncResponse> response = restTemplate.exchange(
+                    centralAlertSyncApi,
+                    HttpMethod.POST,
+                    request,
+                    SecurityAlertCentralSyncResponse.class
+            );
+
+            if (response.getBody() == null) {
+                log.error("[SecurityAlertSyncScheduler] Central server returned null response.");
+                throw new IllegalStateException("Central server returned null response");
+            }
+
+            return response.getBody().getFailedTxnIds() != null
+                    ? response.getBody().getFailedTxnIds()
+                    : Collections.emptyList();
+
+        } catch (HttpClientErrorException ex) {
+            log.error("[SecurityAlertSyncScheduler] Central server rejected request (4xx) — {}: {}.",
+                    ex.getStatusCode(), ex.getResponseBodyAsString());
+            throw new IllegalStateException(
+                    "Central server rejected request: " + ex.getStatusCode(), ex);
+
+        } catch (HttpServerErrorException ex) {
+            log.error("[SecurityAlertSyncScheduler] Central server error (5xx) — {}.",
+                    ex.getStatusCode());
+            throw new IllegalStateException(
+                    "Central server error: " + ex.getStatusCode(), ex);
+
+        } catch (ResourceAccessException ex) {
+            log.error("[SecurityAlertSyncScheduler] Could not reach central server.", ex);
+            throw new IllegalStateException("Could not reach central server", ex);
+        } catch (IllegalStateException ex) {
+            throw ex;
+        } catch (Exception ex) {
+            log.error("[SecurityAlertSyncScheduler] Unexpected error during central sync.", ex);
+            throw new IllegalStateException("Unexpected sync error", ex);
+        }
+    }
+
+    // Mapping
+
+//    private AlertSyncRequestDTO buildPayload(List<SecurityAlert> alerts) {
+//        List<AlertDTO> alertDTOs = alerts.stream()
+//                .map(alert -> AlertDTO.builder()
+//                        .txnId(alert.getTxnId())
+//                        .deviceId(alert.getDeviceId())
+//                        .deviceSerialNo(alert.getDeviceSerialNo())
+//                        .terminalCode(alert.getTerminalCode())
+//                        .zoneCode(alert.getZoneCode())
+//                        .alertType(alert.getAlertType())
+//                        .severity(alert.getSeverity())
+//                        .description(alert.getDescription())
+//                        .raisedTime(alert.getRaisedTime())
+//                        .build())
+//                .toList();
+//
+//        return AlertSyncRequestDTO.builder()
+//                .deviceAlerts(alertDTOs)
+//                .build();
+//    }
+//    
+
+    
+
+
+}

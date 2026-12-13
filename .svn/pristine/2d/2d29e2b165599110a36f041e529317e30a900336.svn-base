@@ -1,0 +1,174 @@
+//package com.dgca.bcas.service;
+//
+//import java.util.List;
+//import java.util.Optional;
+//
+//import org.springframework.stereotype.Service;
+//import org.springframework.transaction.annotation.Transactional;
+//import org.springframework.util.CollectionUtils;
+//
+//import com.dgca.bcas.dto.request.TerminalSyncDTO;
+//import com.dgca.bcas.dto.request.ZoneSyncDTO;
+//import com.dgca.bcas.dto.response.TerminalResponseDTO;
+//import com.dgca.bcas.entity.master.MasterAirport;
+//import com.dgca.bcas.entity.master.MasterTerminal;
+//import com.dgca.bcas.enums.CommonStatus;
+//import com.dgca.bcas.exception.ResourceNotFoundException;
+//import com.dgca.bcas.repository.MasterTerminalRepository;
+//
+//import lombok.RequiredArgsConstructor;
+//import lombok.extern.slf4j.Slf4j;
+//
+//@Slf4j
+//@Service
+//@RequiredArgsConstructor
+//public class TerminalService
+//{
+//    private final MasterTerminalRepository terminalRepository;
+//    private final ZoneService zoneService;
+//
+//    public void processTerminal(TerminalSyncDTO dto,MasterAirport airport,String transactionType)
+//    {
+//    	    Optional<MasterTerminal> terminalOptional = terminalRepository.findByTerminalCode(dto.getTerminalCode());
+//    	    MasterTerminal terminal;
+//
+//    	    if ("DELETE".equalsIgnoreCase(transactionType))
+//    	    {
+//    	        terminal = terminalOptional.orElseThrow(() ->
+//    	                new ResourceNotFoundException(
+//    	                        "TERMINAL_NOT_FOUND",
+//    	                        "Terminal does not exist in system: "
+//    	                                + dto.getTerminalCode()));
+//
+//    	        terminal.setStatus(CommonStatus.INACTIVE);
+//    	    }
+//    	    else if ("UPDATE".equalsIgnoreCase(transactionType))
+//    	    {
+//    	        terminal = terminalOptional.orElseThrow(() ->
+//    	                new ResourceNotFoundException(
+//    	                        "TERMINAL_NOT_FOUND",
+//    	                        "Terminal does not exist for update: "
+//    	                                + dto.getTerminalCode()));
+//
+//    	        terminal.setAirport(airport);
+//    	        terminal.setTerminalCode(dto.getTerminalCode());
+//    	        terminal.setStatus(CommonStatus.ACTIVE);
+//    	    }
+//    	    else
+//    	    {
+//    	        terminal =terminalOptional.orElse(
+//    	        		MasterTerminal.builder()
+//    	                .airport(airport)
+//    	                .terminalCode(dto.getTerminalCode())
+//    	                .status(CommonStatus.ACTIVE)
+//    	                .build());
+//    	    }
+//    	    terminal.setIsSynced(false);
+//    	    terminal = terminalRepository.save(terminal);
+//
+//    	    if (!CollectionUtils.isEmpty(dto.getZones()))
+//    	    {
+//    	        for (ZoneSyncDTO zoneDTO : dto.getZones())
+//    	        {
+//    	            zoneService.processZone(zoneDTO, terminal, transactionType);
+//    	        }
+//    	    }
+//    	}
+//    
+////    @Transactional
+////    public void upsertTerminal(TerminalRequestDTO request) {
+////        MasterAirport airport = airportRepository
+////                .findByAirportCode(request.getAirportCode())
+////                .orElseThrow(() -> new ResourceNotFoundException(
+////                        "AIRPORT_NOT_FOUND",
+////                        "Airport not found with code: " + request.getAirportCode()));
+////        
+////        upsertTerminalUnderAirport(new TerminalInAirportRequestDTO(
+////        		request.getTerminalCode(),
+////        		request.getTerminalName(),
+////        		request.getStatus(),
+////        		request.getZones()),
+////        		airport);
+////    }
+//    
+//    
+////    public void upsertTerminalUnderAirport(TerminalInAirportRequestDTO dto, MasterAirport airport) {
+////        MasterTerminal terminal = terminalRepository
+//////                .findByTerminalCodeAndAirport(request.getTerminalCode(), airport)
+////        		.findByTerminalCodeAndAirport_AirportId(dto.getTerminalCode(), airport.getAirportId())
+////                .orElse(MasterTerminal.builder().airport(airport).build());
+////
+////        terminal.setTerminalCode(dto.getTerminalCode());
+////        terminal.setTerminalName(dto.getTerminalName());
+////        terminal.setStatus(CommonStatus.valueOf(dto.getStatus()));
+////
+////        terminal = terminalRepository.save(terminal);
+////        log.info("Terminal upserted: {} under airport: {}", terminal.getTerminalCode(), airport.getAirportCode());
+////
+////        if (!CollectionUtils.isEmpty(dto.getZones())) {
+////            for (ZoneInTerminalRequestDTO zoneDTO : dto.getZones()) {
+////            	zoneService.upsertZoneUnderTerminal(zoneDTO, terminal);
+////            }
+////        }
+////    }
+//
+//    /**
+//     * Fetch terminal by code.
+//     */
+//    @Transactional(readOnly = true)
+//    public TerminalResponseDTO getTerminalByCode(String terminalCode) {
+//        MasterTerminal terminal = terminalRepository
+//                .findByTerminalCode(terminalCode)
+//                .orElseThrow(() -> new ResourceNotFoundException(
+//                        "TERMINAL_NOT_FOUND",
+//                        "Terminal not found with code: " + terminalCode));
+//
+//        MasterAirport airport = terminal.getAirport();
+//
+//        return TerminalResponseDTO.builder()
+//                .terminalId(terminal.getTerminalId())
+//                .terminalCode(terminal.getTerminalCode())
+////                .terminalName(terminal.getTerminalName())
+//                .status(terminal.getStatus().name())
+////                .airportId(airport.getAirportId())
+////                .airportCode(airport.getAirportCode())
+//                .build();
+//    }
+//    
+//    @Transactional
+//    public void deleteByCode(String terminalCode) {
+//    	MasterTerminal terminal = terminalRepository
+//    			.findByTerminalCode(terminalCode)
+//    			.orElseThrow(() -> new ResourceNotFoundException(
+//                        "TERMINAL_NOT_FOUND",
+//                        "Terminal not found with code: " + terminalCode));
+//    	deactivateTerminalAndChildren(terminal);
+//        log.info("Terminal soft deleted with cascade: {}", terminalCode);
+//   
+//    }
+//    
+//    public void deactivateTerminalAndChildren(MasterTerminal terminal) {
+//    	terminal.setStatus(CommonStatus.INACTIVE);
+//        terminalRepository.save(terminal);
+//        log.info("Terminal deactivated: {}", terminal.getTerminalCode());
+//
+//        zoneService.deactivateUnderTerminal(terminal);
+//    }
+//    
+//    public void deactivateUnderAirport(MasterAirport airport) {
+//    	
+//    	List<MasterTerminal> terminals =  terminalRepository.findByAirport_AirportId(airport.getAirportId());
+//    	for (MasterTerminal terminal : terminals) {
+//            deactivateTerminalAndChildren(terminal);
+//        }
+//    }
+//}
+//
+//
+//
+//
+//
+//
+//
+//
+//

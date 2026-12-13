@@ -1,0 +1,24 @@
+package com.dgca.bcas.dto.request;
+
+
+import jakarta.validation.constraints.NotBlank;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+@Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+public class DeviceKeyDetailsDTO {
+
+    @NotBlank(message = "Device code is required")
+    private String deviceCode;
+
+    @NotBlank(message = "Key version is required")
+    private String keyVersion;
+
+    @NotBlank(message = "Key type is required")
+    private String keyType;
+}

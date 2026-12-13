@@ -1,0 +1,166 @@
+//package com.dgca.bcas.service;
+//
+//import java.util.List;
+//
+//import org.springframework.stereotype.Service;
+//import org.springframework.transaction.annotation.Transactional;
+//import org.springframework.util.StringUtils;
+//
+//import com.dgca.bcas.dto.request.DeviceRegisterRequestDTO;
+//import com.dgca.bcas.dto.request.DeviceDTO;
+//import com.dgca.bcas.dto.response.DeviceRegisterResponseDTO;
+//import com.dgca.bcas.entity.device.DeviceMaster;
+//import com.dgca.bcas.exception.BadRequestException;
+//import com.dgca.bcas.repository.DeviceMasterRepository;
+//
+//import lombok.RequiredArgsConstructor;
+//import lombok.extern.slf4j.Slf4j;
+//
+//@Slf4j
+//@Service
+//@RequiredArgsConstructor
+//public class DeviceService 
+//{
+//    private final DeviceMasterRepository deviceMasterRepository;
+//
+//    @Transactional()
+//    public DeviceRegisterResponseDTO saveDevices(DeviceRegisterRequestDTO request) 
+//    {
+//        List<DeviceDTO> devices = request.getDevices();
+//        int totalReceived = devices.size();
+//        int inserted = 0;
+//        int updated = 0;
+//        int skipped = 0;
+//
+//        for (int i = 0; i < devices.size(); i++) 
+//        {
+//            if (!isValidDevice(devices.get(i), i)) 
+//            {
+//                skipped++;
+//                continue;       
+//            }
+//           DeviceDTO dto = devices.get(i);
+//            boolean exists = deviceMasterRepository.findByDeviceId(dto.getDeviceId()).isPresent();
+//            if (exists) 
+//            {
+//                updateDevice(dto);
+//                updated++;
+//                log.info("Device updated: deviceId={}", dto.getDeviceId());
+//            } else 
+//            {
+//                insertDevice(dto);
+//                inserted++;
+//                log.info("Device inserted: deviceId={}", dto.getDeviceId());
+//            }
+//        }
+//
+//        if (inserted == 0 && updated == 0) {
+//            throw new BadRequestException("NO_VALID_DEVICES",
+//                    "All " + totalReceived + " device(s) were invalid or missing required fields. "
+//                    + "Required: deviceId, deviceName, deviceType, deviceCategory, terminal, zone, deviceStatus, updatedDateTime.");
+//        }
+//
+//        log.info("Device sync complete: inserted={}, updated={}, skipped={}",
+//                inserted, updated, skipped);
+//
+//        return DeviceRegisterResponseDTO.builder()
+//                .requestId(request.getRequestId())
+//                .status("SUCCESS")
+//                .errorCode("")
+//                .errorMessage("")
+//                .build();
+//    }
+//
+//    private boolean isValidDevice(DeviceDTO dto, int index) {
+//        if (dto == null) {
+//            log.warn("Device at index [{}] is null — skipping.", index);
+//            return false;
+//        }
+//
+//        if (!StringUtils.hasText(dto.getDeviceId())) {
+//            log.warn("Device at index [{}] has blank/null deviceId — skipping.", index);
+//            return false;
+//        }
+//
+//        if (!StringUtils.hasText(dto.getDeviceName())) {
+//            log.warn("Device at index [{}] has blank/null deviceName — skipping.", index);
+//            return false;
+//        }
+//
+//        if (!StringUtils.hasText(dto.getDeviceType())) {
+//            log.warn("Device at index [{}] has blank/null deviceType — skipping.", index);
+//            return false;
+//        }
+//
+//        if (dto.getDeviceStatus() == null) {
+//            log.warn("Device at index [{}] has null deviceStatus — skipping.", index);
+//            return false;
+//        }
+//
+//        if (dto.getUpdatedDateTime() == null) {
+//            log.warn("Device at index [{}] has null updatedDateTime — skipping.", index);
+//            return false;
+//        }
+//
+//        if (!StringUtils.hasText(dto.getDeviceCategory())) {
+//            log.warn("Device at index [{}] has blank/null deviceCategory — skipping.", index);
+//            return false;
+//        }
+//
+//        if (!StringUtils.hasText(dto.getAirport())) {
+//            log.warn("Device at index [{}] has blank/null airport — skipping.", index);
+//            return false;
+//        }
+//        
+//        if (!StringUtils.hasText(dto.getTerminal())) {
+//            log.warn("Device at index [{}] has blank/null terminal — skipping.", index);
+//            return false;
+//        }
+//
+//        if (!StringUtils.hasText(dto.getZone())) {
+//            log.warn("Device at index [{}] has blank/null zone — skipping.", index);
+//            return false;
+//        }
+//
+//        return true;
+//    }
+//
+//
+//    private void insertDevice(DeviceDTO dto)
+//    {
+//        deviceMasterRepository.save( DeviceMaster.builder()
+//                        .deviceId(dto.getDeviceId())
+//                        .deviceName(dto.getDeviceName())
+//                        .deviceType(dto.getDeviceType())
+//                        .deviceCategory(dto.getDeviceCategory())
+//                        .airport(dto.getAirport())
+//                        .terminalCode(dto.getTerminal())
+//                        .zoneCode(dto.getZone())
+//                        .status(dto.getDeviceStatus())
+//                        .updatedDateTime(dto.getUpdatedDateTime())
+//                        .punchMode(dto.getPunchMode())
+//                        .isSynced(false)        
+//                        .build()
+//        );
+//    }
+//
+//    private void updateDevice(DeviceDTO dto) 
+//    {
+//        DeviceMaster existing = deviceMasterRepository.findByDeviceId(dto.getDeviceId())
+//                .orElseThrow(() -> new BadRequestException("DEVICE_NOT_FOUND",
+//                        "Device not found during update: " + dto.getDeviceId()));
+//
+//        existing.setDeviceName(dto.getDeviceName());
+//        existing.setDeviceType(dto.getDeviceType());
+//        existing.setDeviceCategory(dto.getDeviceCategory());
+//        existing.setAirport(dto.getAirport());
+//        existing.setTerminalCode(dto.getTerminal());
+//        existing.setZoneCode(dto.getZone());
+//        existing.setStatus(dto.getDeviceStatus());
+//        existing.setUpdatedDateTime(dto.getUpdatedDateTime());
+//        existing.setIsSynced(false);              
+//        existing.setPunchMode(dto.getPunchMode());
+//
+//        deviceMasterRepository.save(existing);
+//    }
+//}

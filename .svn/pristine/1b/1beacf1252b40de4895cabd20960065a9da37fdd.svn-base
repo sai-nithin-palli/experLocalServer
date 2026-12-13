@@ -1,0 +1,36 @@
+//package com.dgca.bcas.security;
+//
+//import java.security.KeyPair;
+//import java.security.KeyPairGenerator;
+//import java.util.Base64;
+//
+//public class GenerateKeyPairUtility {
+//
+//    public static void main(String[] args) throws Exception {
+//
+//        KeyPairGenerator generator = KeyPairGenerator.getInstance("RSA");
+//        generator.initialize(2048);
+//        KeyPair pair = generator.generateKeyPair();
+//
+//        String publicKeyBase64 = Base64.getEncoder().encodeToString(pair.getPublic().getEncoded());
+//        String privateKeyBase64 = Base64.getEncoder().encodeToString(pair.getPrivate().getEncoded());
+//
+//        AesEncryptionService aesEncryptionService = new AesEncryptionService();
+//        
+//        String encryptedPrivateKey = aesEncryptionService.encrypt(privateKeyBase64);
+//
+////        System.out.println("===== PUBLIC KEY (share with Central / Vendor) =====");
+////        System.out.println(publicKeyBase64);
+////        System.out.println();
+////        System.out.println("===== ENCRYPTED PRIVATE KEY (keyValue for source=LOCAL_SERVER) =====");
+////        System.out.println(encryptedPrivateKey);
+//        
+//        String encryptedPublicKey = aesEncryptionService.encrypt(publicKeyBase64);
+//        System.out.println("===== PRIVATE KEY - CENTRAL =====");
+//        System.out.println(privateKeyBase64);
+//        System.out.println();
+//        System.out.println("===== ENCRYPTED PUBLIC KEY- CENTRAL) =====");
+////        System.out.println(encryptedPublicKey);
+//        System.out.println(encryptedPrivateKey);
+//    }
+//}

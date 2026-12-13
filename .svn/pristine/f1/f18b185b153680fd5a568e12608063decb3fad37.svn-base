@@ -1,0 +1,62 @@
+//package com.dgca.bcas.security;
+//
+//import org.springframework.stereotype.Component;
+//import org.springframework.beans.factory.annotation.Value;
+//import org.springframework.core.io.ResourceLoader;
+//import org.springframework.core.io.Resource;
+//import java.io.InputStream;
+//import java.security.spec.X509EncodedKeySpec;
+//import java.security.KeyFactory;
+//import java.security.PublicKey;
+//import java.util.Base64;
+//import java.nio.charset.StandardCharsets;
+//import org.slf4j.Logger;
+//import org.slf4j.LoggerFactory;
+//
+//@Component
+//public class PublicKeyLoader {
+//
+//    private static final Logger logger = LoggerFactory.getLogger(PublicKeyLoader.class);
+//
+//    @Value("${signature.public-key-path:}")
+//    private String publicKeyPath;
+//
+//    private final ResourceLoader resourceLoader;
+//
+//    private PublicKey cachedKey;
+//
+//    public PublicKeyLoader(ResourceLoader resourceLoader) {
+//        this.resourceLoader = resourceLoader;
+//    }
+//
+//    public synchronized PublicKey getPublicKey() {
+//        if (cachedKey != null) return cachedKey;
+//        if (publicKeyPath == null || publicKeyPath.isEmpty()) {
+//            logger.warn("signature.public-key-path not configured");
+//            return null;
+//        }
+//        try {
+//            Resource resource = resourceLoader.getResource(publicKeyPath);
+//            try (InputStream is = resource.getInputStream()) {
+//                byte[] bytes = is.readAllBytes();
+//                String pem = new String(bytes, StandardCharsets.UTF_8);
+//                String base64 = pem.replaceAll("-----BEGIN PUBLIC KEY-----", "")
+//                        .replaceAll("-----END PUBLIC KEY-----", "")
+//                        .replaceAll("\\s", "");
+//                byte[] decoded = Base64.getDecoder().decode(base64);
+//                X509EncodedKeySpec spec = new X509EncodedKeySpec(decoded);
+//                try {
+//                    KeyFactory kf = KeyFactory.getInstance("RSA");
+//                    cachedKey = kf.generatePublic(spec);
+//                } catch (Exception ignore) {
+//                    KeyFactory kf = KeyFactory.getInstance("EC");
+//                    cachedKey = kf.generatePublic(spec);
+//                }
+//                return cachedKey;
+//            }
+//        } catch (Exception e) {
+//            logger.error("Failed to load public key from path: {}", publicKeyPath, e);
+//            return null;
+//        }
+//    }
+//}

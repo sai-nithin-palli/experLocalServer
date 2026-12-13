@@ -1,0 +1,468 @@
+//package com.dgca.bcas.security;
+//
+//import java.nio.charset.StandardCharsets;
+//import java.nio.file.Files;
+//import java.nio.file.Path;
+//import java.nio.file.StandardOpenOption;
+//import java.security.SecureRandom;
+//import java.util.Base64;
+//
+//import javax.crypto.Cipher;
+//import javax.crypto.SecretKey;
+//import javax.crypto.spec.GCMParameterSpec;
+//import javax.crypto.spec.SecretKeySpec;
+//
+///**
+// * Standalone utility to encrypt a JSON payload from a text file.
+// *
+// * Central encryption specification:
+// *
+// * 1. Secret key string is Base64-decoded.
+// * 2. The decoded bytes are used directly as the AES key.
+// * 3. Encryption transformation is AES/GCM/NoPadding.
+// * 4. A random 12-byte IV is generated for every encryption.
+// * 5. GCM authentication tag length is 128 bits.
+// * 6. JSON is converted to UTF-8 bytes.
+// * 7. Output format is:
+// *
+// *      Base64(IV || ciphertext || authentication tag)
+// *
+// * Important:
+// * The currently shared key decodes to 32 bytes.
+// * Therefore, the effective encryption is AES-256-GCM.
+// */
+//public final class JsonFileAesEncryptor {
+//
+//    private static final String AES_ALGORITHM = "AES";
+//
+//    private static final String AES_TRANSFORMATION =
+//            "AES/GCM/NoPadding";
+//
+//    /*
+//     * Central uses a 12-byte IV for AES-GCM.
+//     */
+//    private static final int IV_LENGTH_BYTES = 12;
+//
+//    /*
+//     * This is the GCM authentication-tag length.
+//     *
+//     * It does not represent the AES key size.
+//     */
+//    private static final int GCM_TAG_LENGTH_BITS = 128;
+//
+//    /*
+//     * Secret key supplied by the central team.
+//     *
+//     * The value is Base64-decoded before being used as an AES key.
+//     *
+//     * Do not print this value in logs.
+//     * Do not commit the real production key to source control.
+//     */
+//    private static final String CENTRAL_SECRET_KEY_BASE64 =
+//            "R5DYFrIYhqVsIRs/i6jDP0bBU6UIQMJNvyfYFvQID4c=";
+//
+//    private static final SecureRandom SECURE_RANDOM =
+//            new SecureRandom();
+//
+//    private JsonFileAesEncryptor() {
+//        /*
+//         * Prevent creation of utility-class objects.
+//         */
+//    }
+//
+//    /**
+//     * Converts the Base64 secret-key string into a Java SecretKey.
+//     *
+//     * This mirrors the code shared by the central team:
+//     *
+//     * byte[] decodedKey =
+//     *     Base64.getDecoder().decode(secretKeyString);
+//     *
+//     * return new SecretKeySpec(
+//     *     decodedKey,
+//     *     0,
+//     *     decodedKey.length,
+//     *     "AES"
+//     * );
+//     *
+//     * @param secretKeyString Base64-encoded AES key
+//     * @return AES SecretKey
+//     */
+//    private static SecretKey createSecretKey(
+//            String secretKeyString) {
+//
+//        if (secretKeyString == null
+//                || secretKeyString.isBlank()) {
+//
+//            throw new IllegalArgumentException(
+//                    "Secret key must not be null or blank"
+//            );
+//        }
+//
+//        final byte[] decodedKey;
+//
+//        try {
+//            decodedKey = Base64.getDecoder().decode(
+//                    secretKeyString.trim()
+//            );
+//        } catch (IllegalArgumentException exception) {
+//            throw new IllegalArgumentException(
+//                    "The supplied secret key is not valid Base64",
+//                    exception
+//            );
+//        }
+//
+//        /*
+//         * Valid raw AES key sizes:
+//         *
+//         * 16 bytes = AES-128
+//         * 24 bytes = AES-192
+//         * 32 bytes = AES-256
+//         */
+//        if (decodedKey.length != 16
+//                && decodedKey.length != 24
+//                && decodedKey.length != 32) {
+//
+//            throw new IllegalArgumentException(
+//                    "Invalid AES key length. "
+//                            + "Expected 16, 24, or 32 decoded bytes, but got "
+//                            + decodedKey.length
+//            );
+//        }
+//
+//        /*
+//         * Print only the key size for local testing.
+//         * Never print the actual key.
+//         */
+//        System.out.println(
+//                "Decoded AES key size: "
+//                        + (decodedKey.length * 8)
+//                        + " bits"
+//        );
+//
+//        return new SecretKeySpec(
+//                decodedKey,
+//                0,
+//                decodedKey.length,
+//                AES_ALGORITHM
+//        );
+//    }
+//
+//    /**
+//     * Encrypts a String using AES-GCM.
+//     *
+//     * @param data plaintext JSON
+//     * @param secretKey AES secret key
+//     * @return Base64 encoded IV + ciphertext + GCM tag
+//     */
+//    public static String encryptData(
+//            String data,
+//            SecretKey secretKey) {
+//
+//        if (data == null) {
+//            throw new IllegalArgumentException(
+//                    "Data to encrypt must not be null"
+//            );
+//        }
+//
+//        if (secretKey == null) {
+//            throw new IllegalArgumentException(
+//                    "Secret key must not be null"
+//            );
+//        }
+//
+//        try {
+//            /*
+//             * Generate a new random IV for every encryption.
+//             */
+//            byte[] iv = new byte[IV_LENGTH_BYTES];
+//            SECURE_RANDOM.nextBytes(iv);
+//
+//            Cipher cipher = Cipher.getInstance(
+//                    AES_TRANSFORMATION
+//            );
+//
+//            GCMParameterSpec specification =
+//                    new GCMParameterSpec(
+//                            GCM_TAG_LENGTH_BITS,
+//                            iv
+//                    );
+//
+//            cipher.init(
+//                    Cipher.ENCRYPT_MODE,
+//                    secretKey,
+//                    specification
+//            );
+//
+//            /*
+//             * Cipher.doFinal() returns:
+//             *
+//             * ciphertext || GCM authentication tag
+//             */
+//            byte[] encryptedContent = cipher.doFinal(
+//                    data.getBytes(StandardCharsets.UTF_8)
+//            );
+//
+//            /*
+//             * Build the same binary format used by central:
+//             *
+//             * IV || ciphertext || GCM authentication tag
+//             */
+//            byte[] encryptedContentWithIv =
+//                    new byte[
+//                            iv.length
+//                                    + encryptedContent.length
+//                    ];
+//
+//            System.arraycopy(
+//                    iv,
+//                    0,
+//                    encryptedContentWithIv,
+//                    0,
+//                    iv.length
+//            );
+//
+//            System.arraycopy(
+//                    encryptedContent,
+//                    0,
+//                    encryptedContentWithIv,
+//                    iv.length,
+//                    encryptedContent.length
+//            );
+//
+//            /*
+//             * Convert the complete binary value into printable text.
+//             */
+//            return Base64.getEncoder().encodeToString(
+//                    encryptedContentWithIv
+//            );
+//
+//        } catch (Exception exception) {
+//            throw new IllegalStateException(
+//                    "Failed to encrypt payload using AES-GCM",
+//                    exception
+//            );
+//        }
+//    }
+//
+//    /**
+//     * Reads JSON from an input file.
+//     *
+//     * The complete contents are read as UTF-8. This includes spaces,
+//     * indentation, line breaks, and any trailing newline.
+//     *
+//     * @param inputFilePath input JSON text-file path
+//     * @return JSON file content
+//     */
+//    private static String readJsonFile(
+//            Path inputFilePath) {
+//
+//        validateInputFile(inputFilePath);
+//
+//        try {
+//            String jsonPayload = Files.readString(
+//                    inputFilePath,
+//                    StandardCharsets.UTF_8
+//            );
+//
+//            if (jsonPayload.isBlank()) {
+//                throw new IllegalArgumentException(
+//                        "Input JSON file is empty: "
+//                                + inputFilePath.toAbsolutePath()
+//                );
+//            }
+//
+//            return jsonPayload;
+//
+//        } catch (Exception exception) {
+//            throw new IllegalStateException(
+//                    "Failed to read JSON file: "
+//                            + inputFilePath.toAbsolutePath(),
+//                    exception
+//            );
+//        }
+//    }
+//
+//    /**
+//     * Writes the encrypted Base64 result to a text file.
+//     *
+//     * @param outputFilePath output path
+//     * @param encryptedData encrypted Base64 value
+//     */
+//    private static void writeEncryptedFile(
+//            Path outputFilePath,
+//            String encryptedData) {
+//
+//        if (outputFilePath == null) {
+//            throw new IllegalArgumentException(
+//                    "Output file path must not be null"
+//            );
+//        }
+//
+//        try {
+//            /*
+//             * Create the output directory if it does not exist.
+//             */
+//            Path parentDirectory =
+//                    outputFilePath.getParent();
+//
+//            if (parentDirectory != null) {
+//                Files.createDirectories(
+//                        parentDirectory
+//                );
+//            }
+//
+//            Files.writeString(
+//                    outputFilePath,
+//                    encryptedData,
+//                    StandardCharsets.UTF_8,
+//                    StandardOpenOption.CREATE,
+//                    StandardOpenOption.TRUNCATE_EXISTING,
+//                    StandardOpenOption.WRITE
+//            );
+//
+//        } catch (Exception exception) {
+//            throw new IllegalStateException(
+//                    "Failed to write encrypted output file: "
+//                            + outputFilePath.toAbsolutePath(),
+//                    exception
+//            );
+//        }
+//    }
+//
+//    /**
+//     * Validates the input-file path.
+//     */
+//    private static void validateInputFile(
+//            Path inputFilePath) {
+//
+//        if (inputFilePath == null) {
+//            throw new IllegalArgumentException(
+//                    "Input file path must not be null"
+//            );
+//        }
+//
+//        if (!Files.exists(inputFilePath)) {
+//            throw new IllegalArgumentException(
+//                    "Input file does not exist: "
+//                            + inputFilePath.toAbsolutePath()
+//            );
+//        }
+//
+//        if (!Files.isRegularFile(inputFilePath)) {
+//            throw new IllegalArgumentException(
+//                    "Input path is not a regular file: "
+//                            + inputFilePath.toAbsolutePath()
+//            );
+//        }
+//
+//        if (!Files.isReadable(inputFilePath)) {
+//            throw new IllegalArgumentException(
+//                    "Input file is not readable: "
+//                            + inputFilePath.toAbsolutePath()
+//            );
+//        }
+//    }
+//
+//    /**
+//     * Complete file-encryption operation.
+//     *
+//     * @param inputFilePath file containing plaintext JSON
+//     * @param outputFilePath file where Base64 encrypted data is written
+//     */
+//    public static void encryptJsonFile(
+//            Path inputFilePath,
+//            Path outputFilePath) {
+//
+//        String jsonPayload =
+//                readJsonFile(inputFilePath);
+//
+//        SecretKey secretKey =
+//                createSecretKey(
+//                        CENTRAL_SECRET_KEY_BASE64
+//                );
+//
+//        String encryptedData =
+//                encryptData(
+//                        jsonPayload,
+//                        secretKey
+//                );
+//
+//        writeEncryptedFile(
+//                outputFilePath,
+//                encryptedData
+//        );
+//
+//        System.out.println();
+//        System.out.println(
+//                "Payload encrypted successfully."
+//        );
+//
+//        System.out.println(
+//                "Input file : "
+//                        + inputFilePath.toAbsolutePath()
+//        );
+//
+//        System.out.println(
+//                "Output file: "
+//                        + outputFilePath.toAbsolutePath()
+//        );
+//
+//        System.out.println(
+//                "Output format: "
+//                        + "Base64(IV + ciphertext + GCM tag)"
+//        );
+//
+//        System.out.println(
+//                "IV size: "
+//                        + IV_LENGTH_BYTES
+//                        + " bytes"
+//        );
+//
+//        System.out.println(
+//                "GCM tag size: "
+//                        + GCM_TAG_LENGTH_BITS
+//                        + " bits"
+//        );
+//    }
+//
+//    /**
+//     * Run this method directly from Eclipse or IntelliJ.
+//     */
+//    public static void main(String[] args) {
+//
+//        /*
+//         * File that contains the plaintext JSON payload.
+//         */
+//        Path inputFilePath = Path.of(
+//                "C:/Users/2803298/Documents/BCAS Project/"
+//                        + "Delhi POC/two.txt"
+//        );
+//
+//        /*
+//         * File where the encrypted Base64 value will be written.
+//         */
+//        Path outputFilePath = Path.of(
+//                "C:/Users/2803298/Documents/BCAS Project/"
+//                        + "Delhi POC/"
+//                        + "two-encrypted.txt"
+//        );
+//
+//        try {
+//            encryptJsonFile(
+//                    inputFilePath,
+//                    outputFilePath
+//            );
+//
+//        } catch (Exception exception) {
+//            System.err.println(
+//                    "Encryption failed: "
+//                            + exception.getMessage()
+//            );
+//
+//            exception.printStackTrace();
+//
+//            System.exit(1);
+//        }
+//    }
+//}

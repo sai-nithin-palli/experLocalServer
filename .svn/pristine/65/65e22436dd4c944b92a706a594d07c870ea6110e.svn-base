@@ -1,0 +1,27 @@
+package com.dgca.bcas.repository;
+
+import java.util.Optional;
+
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.stereotype.Repository;
+
+import com.dgca.bcas.entity.master.KeyManagement;
+import com.dgca.bcas.enums.KeySource;
+
+@Repository
+public interface KeyManagementRepository extends JpaRepository<KeyManagement, Long> {
+
+    Optional<KeyManagement> findBySourceAndVendorCodeAndKeyVersion(
+            KeySource source,
+            String vendorCode,
+            String keyVersion);
+
+    // For BCAS's own signing key - no header tells us the version, so take the latest.
+    Optional<KeyManagement> findFirstBySourceAndVendorCodeOrderByKeyVersionDesc(
+            KeySource source,
+            String vendorCode);
+    
+    Optional<KeyManagement> findFirstBySourceAndVendorCodeOrderByKeyIdDesc(
+            KeySource source,
+            String vendorCode);
+}

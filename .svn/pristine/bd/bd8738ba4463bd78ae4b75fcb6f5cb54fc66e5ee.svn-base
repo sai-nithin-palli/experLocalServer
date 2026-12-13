@@ -1,0 +1,36 @@
+package com.dgca.bcas.repository;
+
+import java.time.LocalDateTime;
+import java.util.List;
+
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+import com.dgca.bcas.entity.sync.SyncAccessInboxDevice;
+import com.dgca.bcas.enums.ProcessingStatus;
+
+
+
+public interface SyncAccessInboxDeviceRepository extends JpaRepository<SyncAccessInboxDevice, Long> {
+	
+	@Query("""
+		    SELECT s
+		    FROM SyncAccessInboxDevice s
+		    JOIN FETCH s.payload
+		    WHERE s.isSynced = :unsyncedLogStatus
+		      AND s.processingStatus = :status
+		      AND s.entityType = :entityType
+		      AND s.receivedAt <= :cutoff
+		    ORDER BY s.receivedAt ASC
+		    """)
+		List<SyncAccessInboxDevice> fetchByStatusAndEntityType(
+		        @Param("unsyncedLogStatus") Boolean unsyncedLogStatus,
+		        @Param("status") ProcessingStatus status,
+		        @Param("entityType") String entityType,
+		        @Param("cutoff") LocalDateTime cutoff,
+		        Pageable pageable
+		);
+		
+}

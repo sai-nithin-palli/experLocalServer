@@ -1,0 +1,40 @@
+package com.dgca.bcas.dto.request;
+
+import jakarta.validation.constraints.NotBlank;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+@Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+public class AlertSyncRequestDTO
+{
+    	@NotBlank(message = "vendorId is required")
+	    private String vendorId;  
+	    
+    	@NotBlank(message = "requestIdentifire must not be blank")
+	    private String requestIdentifire;       
+	 	
+	 	@NotBlank(message = "serviceName must not be blank")
+	    private String serviceName;   
+	 	
+	    @NotBlank(message = "transactionId is required")
+		private String transactionId;
+	    
+	    @NotBlank(message = "eventDetails is required")
+		private String eventDetails;
+
+//		private String airport;
+//		private String deviceCode;
+//		private String terminal;
+//		private String zone;
+//		private String deviceSerialNo;
+//		private LocalDateTime eventTime;
+//		private String alertType;
+//		private String alertDescription;
+//		private String aepNumber;
+//		private String cardNumber;
+}

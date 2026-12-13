@@ -1,0 +1,98 @@
+//package com.dgca.bcas.service;
+//
+//import java.util.List;
+//import java.util.stream.Collectors;
+//
+//import org.springframework.stereotype.Service;
+//import com.dgca.bcas.dto.request.AirportSyncRequestDTO;
+//import com.dgca.bcas.dto.response.AirportTreeResponseDTO;
+//import com.dgca.bcas.dto.response.TerminalResponseDTO;
+//import com.dgca.bcas.dto.response.ZoneResponseDTO;
+//import com.dgca.bcas.entity.master.MasterAirport;
+//import com.dgca.bcas.entity.master.MasterTerminal;
+//import com.dgca.bcas.entity.master.MasterZone;
+//import com.dgca.bcas.entity.sync.SyncInboxCentral;
+//import com.dgca.bcas.enums.SyncType;
+//import com.dgca.bcas.exception.BadRequestException;
+//import com.dgca.bcas.exception.ResourceNotFoundException;
+//import com.dgca.bcas.repository.MasterAirportRepository;
+//import com.dgca.bcas.repository.MasterTerminalRepository;
+//import com.dgca.bcas.repository.MasterZoneRepository;
+//
+//import lombok.RequiredArgsConstructor;
+//import lombok.extern.slf4j.Slf4j;
+//
+//@Slf4j
+//@Service
+//@RequiredArgsConstructor
+//public class AirportSyncService 
+//{
+//    private final SyncIngestionService syncIngestionService;
+////    private final AirportService airportService;
+//
+//    private final MasterAirportRepository airportRepository;
+//    private final MasterTerminalRepository terminalRepository;
+//    private final MasterZoneRepository zoneRepository;
+//    
+//	 public void syncAirportData(AirportSyncRequestDTO request)
+//	 {
+//		    SyncInboxCentral inboxEntry = null;
+//		 	log.info("syncAirportData started: airportCode={} | txnType={}",
+//	                request.getAirportCode(), request.getTransactionType());
+//		 	try {
+//	    	    inboxEntry = syncIngestionService.processAirportSync(request);
+////	    		airportService.syncAirportData(request);
+////	    		syncIngestionService.markProcessed(inboxEntry);
+//	    		 log.info("Airport sync completed successfully: airportCode={}", request.getAirportCode());
+//	    		 
+//	    	} catch (BadRequestException | ResourceNotFoundException ex)
+//	    	{
+//	            log.error("Airport sync failed due to: {}", ex.getMessage());
+//	            syncIngestionService.markFailed(inboxEntry, ex.getMessage());
+//	            throw ex; 
+//	        } catch (Exception ex) {
+//	            log.error("Unexpected error during Airport sync due to: {}", ex);
+//	            syncIngestionService.markFailed(inboxEntry, ex.getMessage());
+//	            throw ex;
+//	        } 	
+//	    }
+//
+//	 public AirportTreeResponseDTO getAirportTree(String airportCode) 
+//    	{
+//    	    MasterAirport airport = airportRepository.findByAirportCode(airportCode)
+//    	            .orElseThrow(() -> new ResourceNotFoundException("AIRPORT_NOT_FOUND",
+//    	                    "Airport not found: " + airportCode));
+//
+//    	    List<MasterTerminal> terminals = terminalRepository.findByAirport(airport);
+//
+//    	    List<TerminalResponseDTO> terminalDTOs = terminals.stream()
+//    	            .map((MasterTerminal terminal) -> {
+//
+//    	                List<MasterZone> zones = zoneRepository
+//    	                        .findByTerminal_TerminalId(terminal.getTerminalId());
+//
+//    	                List<ZoneResponseDTO> zoneDTOs = zones.stream()
+//    	                        .map((MasterZone zone) -> ZoneResponseDTO.builder()
+//    	                                .zoneId(zone.getZoneId())
+//    	                                .zoneCode(zone.getZoneCode())
+//    	                                .status(zone.getStatus().name())
+//    	                                .build())
+//    	                        .collect(Collectors.toList());
+//
+//    	                return TerminalResponseDTO.builder()
+//    	                        .terminalId(terminal.getTerminalId())
+//    	                        .terminalCode(terminal.getTerminalCode())
+//    	                        .status(terminal.getStatus().name())
+//    	                        .zones(zoneDTOs)
+//    	                        .build();
+//    	            })
+//    	            .collect(Collectors.toList());
+//
+//    	    return AirportTreeResponseDTO.builder()
+//    	            .airportId(airport.getAirportId())
+//    	            .airportCode(airport.getAirportCode())
+//    	            .status(airport.getStatus().name())
+//    	            .terminals(terminalDTOs)
+//    	            .build();
+//    	}
+//}

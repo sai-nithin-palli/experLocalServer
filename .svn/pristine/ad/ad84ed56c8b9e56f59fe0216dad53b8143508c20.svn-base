@@ -1,0 +1,244 @@
+package com.dgca.bcas.security;
+
+import static com.dgca.bcas.constants.HttpHeaderConstants.AIRPORT_CODE;
+import static com.dgca.bcas.constants.HttpHeaderConstants.KEY_VERSION;
+import static com.dgca.bcas.constants.HttpHeaderConstants.SECRET_KEY_VERSION;
+import static com.dgca.bcas.constants.HttpHeaderConstants.SIGNATURE;
+import static com.dgca.bcas.constants.HttpHeaderConstants.SIGNING_ALGORITHM;
+import static com.dgca.bcas.constants.HttpHeaderConstants.TERMINAL_CODE;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.stereotype.Component;
+import org.springframework.util.StringUtils;
+import org.springframework.web.client.RestTemplate;
+
+import com.dgca.bcas.config.CentralServerHeaderProperties;
+import com.dgca.bcas.enums.KeySource;
+import com.fasterxml.jackson.databind.ObjectWriter;
+import com.fasterxml.jackson.databind.ObjectMapper;
+
+
+@Component
+public class SignedRestClient {
+
+		private final RestTemplate restTemplate;
+		private final ObjectWriter canonicalJsonWriter;
+		private final ObjectMapper objectMapper;
+	    private final DigitalSignatureService signatureService;
+	    private final KeyManagementService keyManagementService;
+	    private final CentralServerHeaderProperties centralServerHeaderProperties;
+	    private static final Logger logger = LoggerFactory.getLogger(SignedRestClient.class);
+
+	    @Value("${signature.algorithm:SHA256withRSA}")
+	    private String signingAlgorithm;	 
+
+	    public SignedRestClient(
+	            RestTemplate restTemplate,
+	            @Qualifier("canonicalJsonWriter")
+	            ObjectWriter canonicalJsonWriter,
+	            ObjectMapper objectMapper,
+	            DigitalSignatureService signatureService,
+	            KeyManagementService keyManagementService,
+	            CentralServerHeaderProperties centralServerHeaderProperties) {
+
+	        this.restTemplate = restTemplate;
+	        this.canonicalJsonWriter = canonicalJsonWriter;
+	        this.objectMapper = objectMapper;
+	        this.signatureService = signatureService;
+	        this.keyManagementService = keyManagementService;
+	        this.centralServerHeaderProperties =
+	                centralServerHeaderProperties;
+	    }
+	    
+	    /**
+	     * Sends a signed POST request to a central or vendor endpoint.
+	     *
+	     * @param destination      CENTRAL or VENDOR — CENTRAL additionally gets
+	     *                         X-Terminal-Code / X-Airport-Code.
+	     * @param secretKeyVersion secret key version tied to this specific payload's
+	     *                         encryption (e.g. outbox.getSecretKeyVersion()). Nullable.
+	     * @param iv               IV tied to this specific payload's encryption
+	     *                         (e.g. outbox.getIv()). Nullable.
+	     */
+	    public <T> ResponseEntity<T> post(String url, Object payload, Class<T> responseType,
+	            KeySource destination,String secretKeyVersion) {
+
+	        if (destination == null || destination == KeySource.LOCAL_SERVER) {
+	            throw new IllegalArgumentException(
+	                    "destination must be CENTRAL or VENDOR, got: " + destination);
+	        }
+
+	        try {
+	        	Object genericPayload =objectMapper.readValue(objectMapper.writeValueAsBytes(payload),
+	        	                Object.class);
+
+	        	String canonicalJson =canonicalJsonWriter.writeValueAsString(genericPayload);
+//	            String json = objectMapper.writeValueAsString(payload);
+	        	OwnKeyDetails ownKeyDetails = keyManagementService.getOwnPrivateKey();
+	        	String signature = signatureService.sign(canonicalJson, ownKeyDetails.privateKey());
+	        	String keyVersion = ownKeyDetails.keyVersion();
+
+//	            logger.info("Payload: {}", json);
+//	            logger.info("Generated Signature: {}", signature);
+
+	            HttpHeaders headers = new HttpHeaders();
+	            headers.setContentType(MediaType.APPLICATION_JSON);
+
+	            headers.add(SIGNATURE, signature);
+	            headers.add(KEY_VERSION, keyVersion);
+	            headers.add(SIGNING_ALGORITHM, signingAlgorithm);
+
+	            if (StringUtils.hasText(secretKeyVersion)) {
+	                headers.add(SECRET_KEY_VERSION, secretKeyVersion);
+	            } else {
+	                logger.warn("[SignedRestClient] No secretKeyVersion supplied for request to {}", url);
+	            }
+
+//	            if (StringUtils.hasText(iv)) {
+//	                headers.add(IV, iv);
+//	            } else {
+//	                logger.warn("[SignedRestClient] No IV supplied for request to {}", url);
+//	            }
+
+	            if (destination == KeySource.CENTRAL) {
+	                headers.add(TERMINAL_CODE, centralServerHeaderProperties.getTerminalCode());
+	                headers.add(AIRPORT_CODE, centralServerHeaderProperties.getAirportCode());
+	            }
+	            
+	            logger.info("POST URL: {}", url);
+	            logger.info("Request Headers:");
+	            headers.forEach((key, value) -> logger.info("{}: {}", key, value));
+
+	            HttpEntity<String> entity = new HttpEntity<>(canonicalJson, headers);
+
+	            return restTemplate.exchange(url, HttpMethod.POST, entity, responseType);
+
+	        } catch (Exception ex) {
+	            throw new RuntimeException("Failed to send signed request", ex);
+	        }
+	    }
+	    
+//	    public static Object canonicalize(Object obj) {
+//			if (obj instanceof Map) {
+//				Map<String, Object> sorted = new TreeMap<>();
+//				((Map<?, ?>) obj).forEach((k, v) -> sorted.put(k.toString(), canonicalize(v)));
+//				return sorted;
+//			}
+//	 
+//			if (obj instanceof List) {
+//				List<Object> result = new ArrayList<>();
+//				for (Object item : (List<?>) obj) {
+//					result.add(canonicalize(item));
+//				}
+//				return result;
+//			}
+//	 
+//			return obj;
+//		}
+	}
+
+//	    public <T> ResponseEntity<T> post(String url, Object payload, Class<T> responseType) {
+//
+//	        try {
+//	            String json = objectMapper.writeValueAsString(payload);
+//	            String signature = signatureService.sign(json);
+//	            String keyVersion = keyManagementService.getOwnPrivateKey().keyVersion();
+//
+//	            logger.info("Payload: {}", json);
+//	            logger.info("Generated Signature: {}", signature);
+//
+//	            HttpHeaders headers = new HttpHeaders();
+//	            headers.setContentType(MediaType.APPLICATION_JSON);
+//	            headers.add("X-Signature", signature);
+//	            headers.add("X-Key-Version", keyVersion);
+//	            headers.add("X-Signing-Algorithm", signingAlgorithm);
+//
+//	            HttpEntity<String> entity = new HttpEntity<>(json, headers);
+//
+//	            return restTemplate.exchange(url, HttpMethod.POST, entity, responseType);
+//
+//	        } catch (Exception ex) {
+//	            throw new RuntimeException("Failed to send signed request", ex);
+//	        }
+//	    }
+	   
+	    
+//    private final RestTemplate restTemplate;
+//    private final ObjectMapper objectMapper;
+//    private final DigitalSignatureService signatureService;
+//    private static final Logger logger = LoggerFactory.getLogger(SignedRestClient.class);
+//
+//    @Value("${signature.key-id}")
+//    private String keyId;
+//
+//    @Value("${signature.key-version}")
+//    private String keyVersion;
+//
+//    @Value("${signature.algorithm}")
+//    private String algorithm;
+//
+//    public SignedRestClient(
+//            RestTemplate restTemplate,
+//            ObjectMapper objectMapper,
+//            DigitalSignatureService signatureService) {
+//
+//        this.restTemplate = restTemplate;
+//        this.objectMapper = objectMapper;
+//        this.signatureService = signatureService;
+//    }
+//
+//    public <T> ResponseEntity<T> post(
+//            String url,
+//            Object payload,
+//            Class<T> responseType) {
+//
+//        try {
+//
+//            String json =
+//                    objectMapper.writeValueAsString(payload);
+//
+//            String signature =
+//                    signatureService.sign(json);
+//
+//            logger.info("Payload: {}", json);
+//            logger.info("Generated Signature: {}", signature);
+//
+//            logger.info("[SignedRestClient] Signed the request and moving to set headers");
+//
+//            HttpHeaders headers =
+//                    new HttpHeaders();
+//
+//            headers.setContentType(
+//                    MediaType.APPLICATION_JSON);
+//
+//            headers.add("Signature", signature);
+//            headers.add("KeyId", keyId);
+//            headers.add("KeyVersion", keyVersion);
+//            headers.add("SigningAlgorithm", algorithm);
+//
+//            HttpEntity<String> entity =
+//                    new HttpEntity<>(json, headers);
+//            
+//            logger.info("[SignedRestClient] Sending the signed request along with headers");
+//
+//            return restTemplate.exchange(
+//                    url,
+//                    HttpMethod.POST,
+//                    entity,
+//                    responseType);
+//            
+//
+//        } catch (Exception ex) {
+//
+//            throw new RuntimeException(
+//                    "Failed to send signed request", ex);
+//        }
+//    }

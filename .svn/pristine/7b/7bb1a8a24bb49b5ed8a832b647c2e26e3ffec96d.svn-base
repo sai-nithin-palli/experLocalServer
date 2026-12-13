@@ -1,0 +1,324 @@
+//package com.dgca.bcas.service;
+//
+//import java.util.List;
+//import org.springframework.stereotype.Service;
+//import org.springframework.transaction.annotation.Transactional;
+//import org.springframework.util.CollectionUtils;
+//
+//import com.dgca.bcas.dto.request.AirportSyncRequestDTO;
+//import com.dgca.bcas.dto.request.TerminalSyncDTO;
+//import com.dgca.bcas.dto.request.ZoneSyncDTO;
+//import com.dgca.bcas.dto.response.AirportTreeResponseDTO;
+//import com.dgca.bcas.dto.response.ApiResponseDTO;
+//import com.dgca.bcas.dto.response.TerminalResponseDTO;
+//import com.dgca.bcas.dto.response.ZoneResponseDTO;
+//import com.dgca.bcas.entity.master.MasterAirport;
+//import com.dgca.bcas.entity.master.MasterTerminal;
+//import com.dgca.bcas.entity.master.MasterZone;
+//import com.dgca.bcas.enums.CommonStatus;
+//import com.dgca.bcas.exception.BadRequestException;
+//import com.dgca.bcas.exception.ResourceNotFoundException;
+//import com.dgca.bcas.repository.MasterAirportRepository;
+//import com.dgca.bcas.repository.MasterTerminalRepository;
+//import com.dgca.bcas.repository.MasterZoneRepository;
+//import lombok.RequiredArgsConstructor;
+//import lombok.extern.slf4j.Slf4j;
+//import java.util.stream.Collectors;
+//
+//@Slf4j
+//@Service
+//@RequiredArgsConstructor
+//public class AirportService 
+//{
+//	private final MasterAirportRepository airportRepository;
+//    private final MasterTerminalRepository terminalRepository;
+//    private final MasterZoneRepository zoneRepository;
+//
+//    @Transactional()
+//    public ApiResponseDTO<Void> syncAirportData(AirportSyncRequestDTO request) {
+//        log.info("syncAirportData: txnType={}", request.getTransactionType());
+//        switch (request.getTransactionType().toUpperCase()) {
+//            case "ADD"    -> handleAdd(request);
+//            case "UPDATE" -> handleUpdate(request);
+//            case "DELETE" -> handleDelete(request);
+//            default -> throw new BadRequestException("INVALID_TXN_TYPE",
+//                    "transactionType must be ADD, UPDATE, or DELETE");
+//        }
+//        return ApiResponseDTO.success("Airport sync completed successfully.", null);
+//    }
+//
+//
+//    private void handleAdd(AirportSyncRequestDTO request)
+//    {
+//        airportRepository.findByAirportCode(request.getAirportCode())
+//                .ifPresent(existing -> {
+//                    if (CommonStatus.INACTIVE.equals(existing.getStatus())) {
+//                        throw new BadRequestException("AIRPORT_INACTIVE",
+//                                "Airport '" + request.getAirportCode()
+//                                + "' is inactive. ADD is not allowed. Use transactionType UPDATE to reactivate it.");
+//                    }
+//                });
+//
+//        MasterAirport airport = upsertAirport(request.getAirportCode());
+//
+//        if (CollectionUtils.isEmpty(request.getTerminals())) {
+//            return;
+//        }
+//
+//        for (TerminalSyncDTO tDto : request.getTerminals()) {
+//
+//            // Check if terminal already exists and is INACTIVE — block ADD
+//            terminalRepository.findByTerminalCode(tDto.getTerminalCode())
+//                    .ifPresent(existing -> {
+//                        if (CommonStatus.INACTIVE.equals(existing.getStatus())) {
+//                            throw new BadRequestException("TERMINAL_INACTIVE",
+//                                    "Terminal '" + tDto.getTerminalCode()
+//                                    + "' is inactive. ADD is not allowed. Use transactionType UPDATE to reactivate it.");
+//                        }
+//                    });
+//
+//            MasterTerminal terminal = upsertTerminal(tDto.getTerminalCode(), airport, false);
+//
+//            if (CollectionUtils.isEmpty(tDto.getZones())) continue;
+//
+//            for (ZoneSyncDTO zDto : tDto.getZones()) {
+//
+//                // Check if zone already exists and is INACTIVE — block ADD
+//                zoneRepository.findByTerminal_TerminalIdAndZoneCode(terminal.getTerminalId(), zDto.getZone())
+//                        .ifPresent(existing -> {
+//                            if (CommonStatus.INACTIVE.equals(existing.getStatus())) {
+//                                throw new BadRequestException("ZONE_INACTIVE",
+//                                        "Zone '" + zDto.getZone()
+//                                        + "' is inactive. ADD is not allowed. Use transactionType UPDATE to reactivate it.");
+//                            }
+//                        });
+//
+//                upsertZone(terminal, zDto.getZone(), false);
+//            }
+//        }
+//    }
+//
+//    // ── UPDATE ───────────────────────────────────────────────────────────────
+//
+//    private void handleUpdate(AirportSyncRequestDTO request) {
+//
+//        // Airport must exist
+//        MasterAirport airport = airportRepository.findByAirportCode(request.getAirportCode())
+//                .orElseThrow(() -> new ResourceNotFoundException("AIRPORT_NOT_FOUND",
+//                        "Airport not found: " + request.getAirportCode()));
+//
+//        // Rule 2: If airport is ACTIVE inform user, if INACTIVE reactivate it
+//        if (CommonStatus.ACTIVE.equals(airport.getStatus())) {
+//            log.info("Airport '{}' is already ACTIVE.", request.getAirportCode());
+//        } else {
+//            airport.setStatus(CommonStatus.ACTIVE);
+//            airportRepository.save(airport);
+//            log.info("Airport '{}' reactivated to ACTIVE.", request.getAirportCode());
+//        }
+//
+//        if (CollectionUtils.isEmpty(request.getTerminals())) return;
+//
+//        for (TerminalSyncDTO tDto : request.getTerminals()) {
+//
+//            // Terminal must exist
+//            MasterTerminal terminal = terminalRepository.findByTerminalCode(tDto.getTerminalCode())
+//                    .orElseThrow(() -> new ResourceNotFoundException("TERMINAL_NOT_FOUND",
+//                            "Terminal not found: " + tDto.getTerminalCode()));
+//
+//            // Rule 2: If terminal is ACTIVE inform user, if INACTIVE reactivate it
+//            if (CommonStatus.ACTIVE.equals(terminal.getStatus())) {
+//                log.info("Terminal '{}' is already ACTIVE.", tDto.getTerminalCode());
+//            } else {
+//                terminal.setStatus(CommonStatus.ACTIVE);
+//                terminalRepository.save(terminal);
+//                log.info("Terminal '{}' reactivated to ACTIVE.", tDto.getTerminalCode());
+//            }
+//
+//            if (CollectionUtils.isEmpty(tDto.getZones())) continue;
+//
+//            for (ZoneSyncDTO zDto : tDto.getZones()) {
+//
+//                // Zone must exist
+//                MasterZone zone = zoneRepository
+//                        .findByTerminal_TerminalIdAndZoneCode(terminal.getTerminalId(), zDto.getZone())
+//                        .orElseThrow(() -> new ResourceNotFoundException("ZONE_NOT_FOUND",
+//                                "Zone '" + zDto.getZone() + "' does not exist under terminal '"
+//                                + tDto.getTerminalCode()
+//                                + "'. Use transactionType ADD to create new zones."));
+//
+//                // Rule 2: If zone is ACTIVE inform user, if INACTIVE reactivate it
+//                if (CommonStatus.ACTIVE.equals(zone.getStatus())) {
+//                    log.info("Zone '{}' is already ACTIVE.", zDto.getZone());
+//                } else {
+//                    zone.setStatus(CommonStatus.ACTIVE);
+//                    zoneRepository.save(zone);
+//                    log.info("Zone '{}' reactivated to ACTIVE.", zDto.getZone());
+//                }
+//            }
+//        }
+//    }
+//
+//    // ── DELETE ───────────────────────────────────────────────────────────────
+//
+//    private void handleDelete(AirportSyncRequestDTO request) {
+//
+//        MasterAirport airport = airportRepository.findByAirportCode(request.getAirportCode())
+//                .orElseThrow(() -> new ResourceNotFoundException("AIRPORT_NOT_FOUND",
+//                        "Airport not found: " + request.getAirportCode()));
+//
+//        if (CollectionUtils.isEmpty(request.getTerminals())) {
+//            // No terminals → delete entire airport tree
+//
+//            // Rule 3: If airport already INACTIVE, inform and stop
+//            if (CommonStatus.INACTIVE.equals(airport.getStatus())) {
+//                throw new BadRequestException("AIRPORT_ALREADY_INACTIVE",
+//                        "Airport '" + request.getAirportCode() + "' is already inactive.");
+//            }
+//
+//            softDeleteAllTerminals();
+//            airport.setStatus(CommonStatus.INACTIVE);
+//            airportRepository.save(airport);
+//            return;
+//        }
+//
+//        for (TerminalSyncDTO tDto : request.getTerminals()) {
+//
+//            MasterTerminal terminal = terminalRepository.findByTerminalCode(tDto.getTerminalCode())
+//                    .orElseThrow(() -> new ResourceNotFoundException("TERMINAL_NOT_FOUND",
+//                            "Terminal not found: " + tDto.getTerminalCode()));
+//
+//            if (CollectionUtils.isEmpty(tDto.getZones())) {
+//                // No zones → delete terminal + all its zones
+//
+//                // Rule 3: If terminal already INACTIVE, inform and stop
+//                if (CommonStatus.INACTIVE.equals(terminal.getStatus())) {
+//                    throw new BadRequestException("TERMINAL_ALREADY_INACTIVE",
+//                            "Terminal '" + tDto.getTerminalCode() + "' is already inactive.");
+//                }
+//
+//                softDeleteTerminalTree(terminal);
+//                continue;
+//            }
+//
+//            for (ZoneSyncDTO zDto : tDto.getZones()) {
+//
+//                MasterZone zone = zoneRepository
+//                        .findByTerminal_TerminalIdAndZoneCode(terminal.getTerminalId(), zDto.getZone())
+//                        .orElseThrow(() -> new ResourceNotFoundException("ZONE_NOT_FOUND",
+//                                "Zone not found: " + zDto.getZone()
+//                                + " under terminal: " + tDto.getTerminalCode()));
+//
+//                // Rule 3: If zone already INACTIVE, inform and stop
+//                if (CommonStatus.INACTIVE.equals(zone.getStatus())) {
+//                    throw new BadRequestException("ZONE_ALREADY_INACTIVE",
+//                            "Zone '" + zDto.getZone() + "' under terminal '"
+//                            + tDto.getTerminalCode() + "' is already inactive.");
+//                }
+//
+//                zone.setStatus(CommonStatus.INACTIVE);
+//                zoneRepository.save(zone);
+//            }
+//        }
+//    }
+//    // ── UPSERT HELPERS ───────────────────────────────────────────────────────────
+//
+//    private MasterAirport upsertAirport(String airportCode) {
+//        return airportRepository.findByAirportCode(airportCode)
+//                .map(existing -> {
+//                    if (CommonStatus.INACTIVE.equals(existing.getStatus())) {
+//                        existing.setStatus(CommonStatus.ACTIVE);
+//                        return airportRepository.save(existing);
+//                    }
+//                    return existing;
+//                })
+//                .orElseGet(() -> airportRepository.save(
+//                        MasterAirport.builder()
+//                                .airportCode(airportCode)
+//                                .status(CommonStatus.ACTIVE)
+//                                .build()
+//                ));
+//    }
+//
+//    private MasterTerminal upsertTerminal(String terminalCode, MasterAirport airport, boolean reactivate) {
+//        return terminalRepository.findByTerminalCode(terminalCode)
+//                .map(existing -> {
+//                    if (reactivate && CommonStatus.INACTIVE.equals(existing.getStatus())) {
+//                        existing.setStatus(CommonStatus.ACTIVE);
+//                        return terminalRepository.save(existing);
+//                    }
+//                    return existing;
+//                })
+//                .orElseGet(() -> terminalRepository.save(
+//                        MasterTerminal.builder()
+//                                .terminalCode(terminalCode)
+//                                .status(CommonStatus.ACTIVE)
+//                                .airport(airport)
+//                                .build()
+//                ));
+//    }
+//
+//    private MasterZone upsertZone(MasterTerminal terminal, String zoneCode, boolean reactivate) {
+//        return zoneRepository.findByTerminal_TerminalIdAndZoneCode(terminal.getTerminalId(), zoneCode)
+//                .map(existing -> {
+//                    if (reactivate && CommonStatus.INACTIVE.equals(existing.getStatus())) {
+//                        existing.setStatus(CommonStatus.ACTIVE);
+//                        return zoneRepository.save(existing);
+//                    }
+//                    return existing;
+//                })
+//                .orElseGet(() -> zoneRepository.save(
+//                        MasterZone.builder()
+//                                .zoneCode(zoneCode)
+//                                .status(CommonStatus.ACTIVE)
+//                                .terminal(terminal)
+//                                .build()
+//                ));
+//    }
+//
+////    private MasterGate upsertGate(MasterZone zone, String gateCode, boolean reactivate) {
+////        return gateRepository.findByZone_ZoneIdAndGateCode(zone.getZoneId(), gateCode)
+////                .map(existing -> {
+////                    if (reactivate && CommonStatus.INACTIVE.equals(existing.getStatus())) {
+////                        existing.setStatus(CommonStatus.ACTIVE);
+////                        return gateRepository.save(existing);
+////                    }
+////                    return existing;
+////                })
+////                .orElseGet(() -> gateRepository.save(
+////                        MasterGate.builder()
+////                                .gateCode(gateCode)
+////                                .status(CommonStatus.ACTIVE)
+////                                .zone(zone)
+////                                .build()
+////                ));
+////    }
+//
+//    // ── SOFT DELETE HELPERS ──────────────────────────────────────────────────────
+//
+//    private void softDeleteAllTerminals() {
+//        List<MasterTerminal> terminals = terminalRepository.findAll();
+//        terminals.stream()
+//                .filter(t -> CommonStatus.ACTIVE.equals(t.getStatus()))
+//                .forEach(this::softDeleteTerminalTree);
+//    }
+//
+//    private void softDeleteTerminalTree(MasterTerminal terminal) {
+//        List<MasterZone> zones = zoneRepository.findByTerminal_TerminalId(terminal.getTerminalId());
+//        zones.forEach(this::softDeleteZoneTree);
+//        terminal.setStatus(CommonStatus.INACTIVE);
+//        terminalRepository.save(terminal);
+//    }
+//
+//    private void softDeleteZoneTree(MasterZone zone)
+//    {
+////        List<MasterGate> gates = gateRepository.findByZone_ZoneId(zone.getZoneId());
+////        gates.forEach(gate -> {
+////            gate.setStatus(CommonStatus.INACTIVE);
+////            gateRepository.save(gate);
+////        });
+//        zone.setStatus(CommonStatus.INACTIVE);
+//        zoneRepository.save(zone);
+//    }
+//
+//    	
+//    }        

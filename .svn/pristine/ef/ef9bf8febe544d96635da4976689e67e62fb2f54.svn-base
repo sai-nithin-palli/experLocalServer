@@ -1,0 +1,66 @@
+spring.application.name=BCAS
+
+# Server port
+server.port=8080
+
+#to change the URL
+server.servlet.context-path=/BCAS
+
+#Datasource
+spring.datasource.url=jdbc:postgresql://localhost:5432/postgres
+spring.datasource.username=postgres
+spring.datasource.password=ENC(1VbenEvEgIUAwrGFUpUTRBQYvydvpXeBnmMyoaA1nW5/rtGMYph+G5b0O3Awpvk1)
+spring.datasource.driver-class-name=org.postgresql.Driver
+jasypt.encryptor.password=MyMasterKey
+
+# JPA / Hibernate
+spring.jpa.hibernate.ddl-auto=update
+spring.jpa.show-sql=false
+spring.jpa.properties.hibernate.format_sql=true
+spring.jpa.database-platform=org.hibernate.dialect.PostgreSQLDialect
+spring.jpa.properties.hibernate.dialect=org.hibernate.dialect.PostgreSQLDialect
+spring.jpa.hibernate.naming.physical-strategy=org.hibernate.boot.model.naming.PhysicalNamingStrategyStandardImpl
+#spring.jpa.properties.hibernate.default_schema=bcas
+
+# Flyway
+spring.flyway.enabled=false
+spring.flyway.locations=classpath:db/migration
+
+#Logs
+logging.file.name=logs/BCAS.log
+
+#Central Server URLs
+central.server.access-log.url=http://localhost:8080/BCAS/restService/mock-central/access-logs
+central.server.security-alert.url=http://localhost:8080/BCAS/restService/mock-central/security-logs
+central.server.aep.url=http://localhost:8080/BCAS/mock-central/access-logs
+central.server.device-heartbeat.url=http://localhost:8080/BCAS/restService/mock-central/device-heartbeat
+central.server.device-key-sync.url=http://localhost:8080/BCAS/restService/mock-central/device-key-sync
+central.server.update-device-status.url=http://localhost:8080/BCAS/restService/mock-central/update-device-status
+device.sync.url=http://192.168.178.166:4001/api/VendorSync/setDeviceDetails
+mock.central.mode=SUCCESS
+
+#Scheduler Time
+access.log.sync.delay=1800000
+security.log.sync.delay=300000
+aep.sync.delay=1800000
+device.sync.delay=1800000
+device.heartbeat.sync.delay=1800000
+device.key.sync.delay=1800000
+update.device.status.sync.delay=1800000
+
+#Encryption 
+
+signature.private-key-path=file:C:/keys/private_key.pem
+
+#Central Server Headers
+central.server.headers.terminal-code=T1
+central.server.headers.airport-code=HYD
+
+
+#signature.key-id=LOCAL_SERVER
+#signature.key-version=1
+signature.algorithm=SHA256withRSA
+ 
+ 
+ 
+

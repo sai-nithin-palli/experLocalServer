@@ -1,0 +1,231 @@
+package com.dgca.bcas.scheduler;
+
+import java.time.LocalDateTime;
+import java.util.List;
+
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.ResponseEntity;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Component;
+import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.web.client.HttpServerErrorException;
+import org.springframework.web.client.ResourceAccessException;
+import org.springframework.web.client.RestTemplate;
+
+import com.dgca.bcas.dto.request.AepCentralRequest;
+import com.dgca.bcas.dto.request.BulkAEPSyncRequestDTO;
+import com.dgca.bcas.dto.response.AccessLogCentralSyncResponse;
+import com.dgca.bcas.entity.sync.SyncInboxCentral;
+import com.dgca.bcas.entity.sync.SyncOutboxDevice;
+import com.dgca.bcas.enums.KeySource;
+import com.dgca.bcas.enums.ProcessingStatus;
+import com.dgca.bcas.exception.DeviceUnavailableException;
+import com.dgca.bcas.security.SignedRestClient;
+import com.dgca.bcas.service.AEPService;
+import com.dgca.bcas.service.SyncIngestionService;
+import com.fasterxml.jackson.databind.ObjectMapper;
+
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+
+@Component
+@RequiredArgsConstructor
+@Slf4j
+public class AEPSyncScheduler {
+
+    private final AEPService aepService;
+    private final RestTemplate restTemplate;
+    private final ObjectMapper objectMapper;
+    private final SyncIngestionService syncIngestionService;
+    private final SignedRestClient signedRestClient;
+
+    @Value("${device.aep.url}")
+    private String centralAepSyncApi;
+    
+    private static final String AEP_SYNC = "AEP_SYNC";
+
+    @Scheduled(fixedDelayString = "${aep.sync.delay}")
+    public void scheduleAepSync() {
+
+        log.info("[AEPSyncSchedular] Triggered at {}", LocalDateTime.now());
+        LocalDateTime schedulerStartTime = LocalDateTime.now();
+        
+        try {
+            processReceivedRecords(schedulerStartTime);
+        } catch (DeviceUnavailableException ex) {
+            log.warn("[AEPSyncSchedular] Device unavailable during RECEIVED phase. " +
+                     "Skipping FAILED retry phase. Will retry next tick.");
+            return;
+        }
+
+        try {
+            processFailedRecords(schedulerStartTime);
+        } catch (DeviceUnavailableException ex) {
+            log.warn("[AEPSyncSchedular] Device unavailable during FAILED retry phase. " +
+                     "Will retry next tick.");
+        }
+
+        log.info("[AEPSyncSchedular] Execution finished at {}", LocalDateTime.now());
+    } 	
+    
+    
+    private void processReceivedRecords(LocalDateTime cutoff) 
+    {	
+        List<SyncInboxCentral> batch = aepService.fetchByStatus(ProcessingStatus.RECEIVED, cutoff , AEP_SYNC);
+
+        while (!batch.isEmpty()) {
+            log.info("[AEPSyncSchedular] RECEIVED phase — processing batch of {} records.", batch.size());
+
+            for (SyncInboxCentral inbox : batch) {
+                processInboxRecord(inbox);   // throws DeviceUnavailableException → exits loop
+            }
+
+            batch = aepService.fetchByStatus(ProcessingStatus.RECEIVED, cutoff, AEP_SYNC) ;
+        }
+
+        log.info("[AEPSyncSchedular] RECEIVED phase complete.");
+    }
+
+    private void processFailedRecords(LocalDateTime cutoff) 
+    {
+        List<SyncInboxCentral> batch = aepService.fetchByStatus(
+                ProcessingStatus.FAILED,
+                cutoff,
+                AEP_SYNC
+        );
+
+        if (batch.isEmpty()) {
+            log.info("[AEPSyncScheduler] FAILED retry phase — no records to retry.");
+            return;
+        }
+        log.info("[AEPSyncScheduler] FAILED retry phase — retrying batch of {} records.",
+                batch.size());
+
+        for (SyncInboxCentral inbox : batch) {
+            processInboxRecord(inbox);
+        }
+        log.info("[AEPSyncScheduler] FAILED retry phase complete.");
+    }
+
+    private void processInboxRecord(SyncInboxCentral inbox) {
+
+        SyncOutboxDevice outbox = null;
+
+        try {
+        	log.debug(
+                    "[AEPSyncScheduler] Raw payload for SyncId={}:\n{}",
+                    inbox.getSyncId(),
+                    objectMapper.writerWithDefaultPrettyPrinter()
+                            .writeValueAsString(inbox.getPayload().getPayloadData())
+            );
+        	
+        	BulkAEPSyncRequestDTO payload = objectMapper.treeToValue(
+                    inbox.getPayload().getPayloadData(),
+                    BulkAEPSyncRequestDTO.class
+            );
+
+        	 log.debug(
+                     "[AEPSyncScheduler] Converted payload for SyncId={}:\n{}",
+                     inbox.getSyncId(),
+                     objectMapper.writerWithDefaultPrettyPrinter()
+                             .writeValueAsString(payload)
+             );
+        	 
+        	outbox = aepService.createOutboxEntry(inbox);
+        	
+            AepCentralRequest request = AepCentralRequest.builder()
+                    .syncId(inbox.getSyncId())
+                    .payload(payload)
+                    .build();
+
+            syncIngestionService.markDeviceOutboxProcessing(outbox.getSyncId());
+            AccessLogCentralSyncResponse response = pushToDevice(request, outbox);
+
+            aepService.handleDeviceResponse(inbox, outbox, response);
+
+        } catch (DeviceUnavailableException ex) {
+        	 log.error("[AEPSyncScheduler] Device unavailable for SyncId={}. Stopping run.",inbox.getSyncId(),ex);
+        	 throw ex;
+
+        } catch (Exception ex) {
+            log.error("[AEPSyncSchedular] Permanent failure for SyncId={}. Marking FAILED and continuing.",
+                    inbox.getSyncId(), ex);
+            if (outbox != null) {
+                syncIngestionService.markDeviceOutboxFailed(outbox.getSyncId(), ex.getMessage());
+            }
+            syncIngestionService.markCentralInboxFailed(inbox.getSyncId(), ex.getMessage());
+        }
+    }
+    
+    private AccessLogCentralSyncResponse pushToDevice(AepCentralRequest req, SyncOutboxDevice outbox) {
+        try {
+//        	--------------------------------------------------------------------------------
+        	 try {
+                 log.debug("[AEPSyncSchedular] Calling Device API URL={} SyncId={} Request={}",
+                         centralAepSyncApi,
+                         req.getSyncId(),
+                         objectMapper.writeValueAsString(req));
+             } catch (Exception e) {
+                 log.warn("[AEPSyncSchedular] Unable to serialize request for logging. SyncId={}",
+                         req.getSyncId(), e);
+             }
+//         	--------------------------------------------------------------------------------
+
+//            HttpHeaders headers = new HttpHeaders();
+//            headers.setContentType(MediaType.APPLICATION_JSON);
+////            HttpEntity<AepCentralRequest> request = new HttpEntity<>(req, headers);
+//            HttpEntity<BulkAEPSyncRequestDTO> request = new HttpEntity<>(req.getPayload(), headers);
+//            ResponseEntity<AccessLogCentralSyncResponse> response = restTemplate.exchange(
+//            		centralAepSyncApi,
+//                    HttpMethod.POST,
+//                    request,
+//                    AccessLogCentralSyncResponse.class
+//            );
+             ResponseEntity<AccessLogCentralSyncResponse> response = signedRestClient.post(
+            		 centralAepSyncApi,
+                     req.getPayload(),
+                     AccessLogCentralSyncResponse.class,
+                     KeySource.VENDOR,
+                     outbox.getSecretKeyVersion());
+//                     outbox.getIv());
+//         	--------------------------------------------------------------------------------
+
+            try {
+                log.debug("[AEPSyncSchedular] Response received. SyncId={} Status={} Body={}",
+                        req.getSyncId(),
+                        response.getStatusCode(),
+                        objectMapper.writeValueAsString(response.getBody()));
+            } catch (Exception e) {
+                log.warn("[AEPSyncSchedular] Unable to serialize response for logging. SyncId={}",
+                        req.getSyncId(), e);
+            }
+//         	--------------------------------------------------------------------------------
+
+            if (response.getBody() == null) {
+                log.error("[AEPSyncSchedular] Device returned null response. Will retry next tick.");
+                throw new DeviceUnavailableException("Device returned null response for SyncId=" + req.getSyncId());
+            }
+
+            return response.getBody();
+
+        } catch (HttpClientErrorException ex) {
+        	log.error("[AEPSyncSchedular] Device  rejected request (4xx) SyncId={} status={} body={}",
+                    req.getSyncId(), ex.getStatusCode(), ex.getResponseBodyAsString());
+            throw new IllegalStateException("Device  rejected request: " + ex.getStatusCode(), ex);
+
+        } catch (HttpServerErrorException ex) {
+        	log.error("[AEPSyncSchedular] Device error (5xx) SyncId={} status={}",req.getSyncId(), ex.getStatusCode());
+            throw new DeviceUnavailableException("Device 5xx error: " + ex.getStatusCode(), ex);
+
+        } catch (ResourceAccessException ex) {
+            log.error("[AEPSyncSchedular] Could not reach Device SyncId={}", req.getSyncId(), ex);
+            throw new DeviceUnavailableException("Device unreachable: " + ex.getMessage(), ex);
+        } catch (DeviceUnavailableException ex) {
+            throw ex;
+        } catch (Exception ex) {
+            log.error("[AEPSyncSchedular] Unexpected error during push SyncId={}", req.getSyncId(), ex);
+            throw new DeviceUnavailableException("Unexpected sync error: " + ex.getMessage(), ex );
+        }
+        
+    }
+}

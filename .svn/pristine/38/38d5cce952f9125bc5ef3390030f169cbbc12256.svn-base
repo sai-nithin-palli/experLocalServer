@@ -1,0 +1,10 @@
+//package com.dgca.bcas.repository;
+//
+//import java.util.UUID;
+//
+//import org.springframework.data.jpa.repository.JpaRepository;
+//
+//import com.dgca.bcas.entity.audit.AuditEvent;
+//
+//public interface AuditEventRepository extends JpaRepository<AuditEvent, UUID> {
+//}

@@ -1,0 +1,153 @@
+//package com.dgca.bcas.controller;
+//
+//import org.springframework.beans.factory.annotation.Value;
+//import org.springframework.http.HttpStatus;
+//import org.springframework.http.ResponseEntity;
+//import org.springframework.web.bind.annotation.PostMapping;
+//import org.springframework.web.bind.annotation.RequestBody;
+//import org.springframework.web.bind.annotation.RequestMapping;
+//import org.springframework.web.bind.annotation.RestController;
+//
+//import com.dgca.bcas.dto.request.BulkAEPSyncRequestDTO;
+//import com.dgca.bcas.dto.request.DeviceRequest;
+//import com.dgca.bcas.dto.response.AccessLogCentralSyncResponse;
+//
+//import lombok.extern.slf4j.Slf4j;
+//
+//@RestController
+//@RequestMapping("/mock-device")
+//@Slf4j
+//public class MockDeviceController {
+//
+//    @Value("${mock.device.mode:SUCCESS}")
+//    private String mode;
+//
+//    @PostMapping("/aep-sync")
+//    public ResponseEntity<AccessLogCentralSyncResponse> sync(
+//            @RequestBody BulkAEPSyncRequestDTO request) {
+//
+//        log.info("Mock Device Received SyncId={} Mode={}",
+//                request.getRequestId(), mode);
+//
+//        switch (mode.toUpperCase()) {
+//
+//            case "SUCCESS":
+//                return ResponseEntity.ok(
+//                        AccessLogCentralSyncResponse.builder()
+//                                .requestId(request.getRequestId())
+//                                .status("SUCCESS")
+//                                .errorMessage(null)
+//                                .build()
+//                );
+//
+//            case "FAILED":
+//                return ResponseEntity.ok(
+//                        AccessLogCentralSyncResponse.builder()
+//                        .requestId(request.getRequestId())
+//                                .status("FAILED")
+//                                .errorMessage("Mock device validation failure")
+//                                .build()
+//                );
+//
+//            case "400":
+//                return ResponseEntity.badRequest().body(
+//                        AccessLogCentralSyncResponse.builder()
+//                        .requestId(request.getRequestId())
+//                                .status("FAILED")
+//                                .errorMessage("Bad request from mock device")
+//                                .build()
+//                );
+//
+//            case "500":
+//                return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+//                        .build();
+//
+//            case "NULL":
+//                return ResponseEntity.ok(null);
+//
+//            case "TIMEOUT":
+//                try {
+//                    Thread.sleep(120000); // 2 minutes
+//                } catch (InterruptedException e) {
+//                    Thread.currentThread().interrupt();
+//                }
+//
+//                return ResponseEntity.ok(
+//                        AccessLogCentralSyncResponse.builder()
+//                        .requestId(request.getRequestId())
+//                                .status("SUCCESS")
+//                                .build()
+//                );
+//
+//            default:
+//                return ResponseEntity.ok(
+//                        AccessLogCentralSyncResponse.builder()
+//                        .requestId(request.getRequestId())
+//                                .status("SUCCESS")
+//                                .build()
+//                );
+//        }
+//    }
+//    
+//    @PostMapping("/device-sync")
+//    public ResponseEntity<AccessLogCentralSyncResponse> sync(
+//            @RequestBody DeviceRequest request) 
+//    {
+//
+//        
+//
+//        switch (mode.toUpperCase()) {
+//
+//            case "SUCCESS":
+//                return ResponseEntity.ok(
+//                        AccessLogCentralSyncResponse.builder()
+//                                .status("SUCCESS")
+//                                .errorMessage(null)
+//                                .build()
+//                );
+//
+//            case "FAILED":
+//                return ResponseEntity.ok(
+//                        AccessLogCentralSyncResponse.builder()
+//                                .status("FAILED")
+//                                .errorMessage("Mock device validation failure")
+//                                .build()
+//                );
+//
+//            case "400":
+//                return ResponseEntity.badRequest().body(
+//                        AccessLogCentralSyncResponse.builder()
+//                                .status("FAILED")
+//                                .errorMessage("Bad request from mock device")
+//                                .build()
+//                );
+//
+//            case "500":
+//                return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+//                        .build();
+//
+//            case "NULL":
+//                return ResponseEntity.ok(null);
+//
+//            case "TIMEOUT":
+//                try {
+//                    Thread.sleep(120000); // 2 minutes
+//                } catch (InterruptedException e) {
+//                    Thread.currentThread().interrupt();
+//                }
+//
+//                return ResponseEntity.ok(
+//                        AccessLogCentralSyncResponse.builder()
+//                                .status("SUCCESS")
+//                                .build()
+//                );
+//
+//            default:
+//                return ResponseEntity.ok(
+//                        AccessLogCentralSyncResponse.builder()
+//                                .status("SUCCESS")
+//                                .build()
+//                );
+//        }
+//    }
+//}

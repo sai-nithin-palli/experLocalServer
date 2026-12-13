@@ -1,0 +1,7 @@
+package com.dgca.bcas.dto.request;
+
+public record SyncRequestHeaders(
+        String secretKeyVersion
+//        String iv
+) {
+}

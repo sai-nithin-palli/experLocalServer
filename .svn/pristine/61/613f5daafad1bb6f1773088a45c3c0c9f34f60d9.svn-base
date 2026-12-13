@@ -1,0 +1,222 @@
+package com.dgca.bcas.service;
+import java.time.LocalDateTime;
+import java.util.List;
+
+import org.springframework.data.domain.PageRequest;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.dgca.bcas.dto.request.AccessLogDTO;
+import com.dgca.bcas.dto.response.AccessLogCentralSyncResponse;
+import com.dgca.bcas.entity.sync.SyncAccessInboxDevice;
+import com.dgca.bcas.entity.sync.SyncAccessOutboxCentral;
+import com.dgca.bcas.enums.ProcessingStatus;
+import com.dgca.bcas.enums.SyncStatus;
+import com.dgca.bcas.enums.SyncType;
+import com.dgca.bcas.repository.SyncAccessInboxDeviceRepository;
+import com.dgca.bcas.repository.SyncAccessOutboxCentralRepository;
+
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+
+@Slf4j
+@Service
+@RequiredArgsConstructor
+public class AccessLogService
+{
+//    private final AccessLogRepository accessLogRepository;
+    private final SyncAccessOutboxCentralRepository syncAccessOutboxCentralRepository;
+    private final SyncAccessInboxDeviceRepository syncAccessInboxDeviceRepository;
+
+    private static final int BATCH_SIZE = 100;
+
+    private static final boolean UNSYNCED_LOGS_STATUS = false;
+    private final SyncIngestionService syncIngestionService;
+    
+    @Transactional(readOnly = true)
+    public List<SyncAccessInboxDevice> fetchByStatus(ProcessingStatus status, LocalDateTime cutoff, String entityType) {
+
+        return syncAccessInboxDeviceRepository.fetchByStatusAndEntityType(
+        		UNSYNCED_LOGS_STATUS,
+                status,
+                entityType,
+                cutoff,
+                PageRequest.of(0, BATCH_SIZE)
+        );
+    }
+    
+    @Transactional
+    public SyncAccessOutboxCentral createOutboxEntry( SyncAccessInboxDevice inbox, String sourceScheduler) {
+    	log.info("[{}] Going to create createOutboxEntry for SyncId={}", sourceScheduler, inbox.getSyncId());
+
+    	SyncAccessOutboxCentral outbox = SyncAccessOutboxCentral.builder()
+				                        .entityType(inbox.getEntityType())
+				                        .entityId(inbox.getSyncId())
+				                        .payload(inbox.getPayload())
+				                        .syncType(inbox.getSyncType())
+				                        .status(SyncStatus.PENDING)
+				                        .processed(false)
+				                        .secretKeyVersion(inbox.getSecretKeyVersion())				                        
+//				                        .iv(inbox.getIv())
+				                        .build();
+
+        return syncAccessOutboxCentralRepository.save(outbox);
+    }
+    
+    @Transactional
+    public void handleCentralResponse(SyncAccessInboxDevice inbox, SyncAccessOutboxCentral outbox,
+                                      AccessLogCentralSyncResponse response, String sourceScheduler) {
+    	log.info("[{}] Came to  handleCentralResponse Method", sourceScheduler);
+        if ("SUCCESS".equalsIgnoreCase(response.getStatus())) {
+
+        	syncIngestionService.markAccessDeviceInboxProcessed(inbox.getSyncId());
+        	syncIngestionService.markAccessCentralOutboxSuccess(outbox.getSyncId());  
+            
+            log.info("[{}] Successfully synced SyncId={}",sourceScheduler, inbox.getSyncId());
+            return;
+        }
+
+        // Central server returned a FAILED status in the response body (not an HTTP error)
+        // Treat as permanent — mark both inbox and outbox FAILED
+        String errorMessage = response.getErrorMessage();
+
+        syncIngestionService.markAccessDeviceInboxFailed(inbox.getSyncId(), errorMessage);
+        syncIngestionService.markAccessCentralOutboxFailed(outbox.getSyncId(), errorMessage);
+
+        log.warn("[{}] Central returned FAILED for SyncId={} | Error={}",
+        		sourceScheduler, inbox.getSyncId(), errorMessage);
+    }
+    
+    public void markInboxFailed(Long syncId, String errorMessage) {
+        syncIngestionService.markAccessDeviceInboxFailed(syncId, errorMessage);
+    }
+
+    public Long savePayloadAndOutboxEntry(AccessLogDTO payload) {
+        return syncIngestionService.savePayloadAndOutboxEntry(payload, SyncType.BULK);
+    }
+
+//    @Transactional
+//    public void markSyncResults(List<String> sentTxnIds, List<String> failedTxnIds) {
+//
+//        if (!sentTxnIds.isEmpty()) {
+//            if (failedTxnIds == null || failedTxnIds.isEmpty()) {
+//                accessLogRepository.markAllAsSynced(sentTxnIds);
+//            } else {
+//                accessLogRepository.markSuccessfulAsSynced(sentTxnIds, failedTxnIds);
+//            }
+//            log.info("[AccessLogService] Marked synced. Sent: {}, Failed: {}",
+//                    sentTxnIds.size(),
+//                    failedTxnIds != null ? failedTxnIds.size() : 0);
+//        }
+//    }
+
+//    public void markOutboxSuccess(Long syncId) {
+//        syncIngestionService.markOutboxSuccess(syncId);
+//    }
+//
+//    public void markOutboxFailed(Long syncId, String errorMessage) {
+//        syncIngestionService.markOutboxFailed(syncId, errorMessage);
+//    }
+    
+    
+    
+    
+// 	@Transactional
+//    public UUID savePayloadAndInboxEntry(AccessLogDTO payload) {
+//	        SyncPayloadStore payloadStore = SyncPayloadStore.builder()
+//	                .payloadData(objectMapper.valueToTree(payload))
+//	                .build();
+//	        payloadStore = syncPayloadStoreRepository.save(payloadStore);
+//	        log.info("[AccessLogSync] Payload stored. PayloadId: {}", payloadStore.getPayloadId());
+//
+//	        SyncOutboxCentral outboxEntry = SyncOutboxCentral.builder()
+//	                .payload(payloadStore)
+//	                .syncType(SyncType.BULK)
+//	                .processed(false)
+//	                .build();
+//	        outboxEntry = syncOutboxCentralRepository.save(outboxEntry);
+//	        log.info("[AccessLogSync] Outbox entry created. SyncId: {}", outboxEntry.getSyncId());
+//
+//	        return outboxEntry.getSyncId();
+//	    }
+
+//	    @Transactional(readOnly = true)
+//	    public List<AccessLog> fetchUnsyncedLogs() {
+//	        return accessLogRepository.findUnsyncedLogs(PageRequest.of(0, BATCH_SIZE));
+//	    }
+
+//	    @Transactional
+//	    public void markSyncResults(List<String> sentTxnIds, List<String> failedTxnIds) {
+//
+//	        if (!sentTxnIds.isEmpty()) {
+//	            if (failedTxnIds == null || failedTxnIds.isEmpty()) {
+//	                accessLogRepository.markAllAsSynced(sentTxnIds);
+//	            } else {
+//	                accessLogRepository.markSuccessfulAsSynced(sentTxnIds, failedTxnIds);
+//	            }
+//	            log.info("[AccessLogSync] Marked synced. Sent: {}, Failed: {}",
+//	                    sentTxnIds.size(),
+//	                    failedTxnIds != null ? failedTxnIds.size() : 0);
+//	        }
+//	    }
+	    
+//	    @Transactional
+//	    public void markSyncResultOutbox(UUID syncId) {
+//	        try {
+//	            SyncOutboxCentral outboxEntry = syncOutboxCentralRepository
+//	                    .findById(syncId)
+//	                    .orElseThrow(() -> new IllegalStateException(
+//	                                    "Outbox entry not found for SyncId: " + syncId));
+//	            outboxEntry.setProcessed(true);
+//	            syncOutboxCentralRepository.save(outboxEntry);
+//	
+//	        } catch (Exception ex) {
+//	            log.warn("[AccessLogSync] Failed to update SyncInboxCentral. " +
+//	                            "AccessLog sync status is unaffected. SyncId: {}", syncId, ex);
+//	        }
+//    
+//	    }
+
+//    @Transactional
+//    public UUID savePayloadAndInboxEntry(AccessLogDTO payload) {
+//
+//        SyncPayloadStore payloadStore = SyncPayloadStore.builder()
+//                .payloadData(objectMapper.valueToTree(payload))
+//                .build();
+//        payloadStore = syncPayloadStoreRepository.save(payloadStore);
+//        log.info("[AccessLogSync] Payload stored. PayloadId: {}", payloadStore.getPayloadId());
+//
+//        SyncOutboxCentral outboxEntry = SyncOutboxCentral.builder()
+//                .payload(payloadStore)
+//                .syncType(SyncType.BULK)
+//                .processed(false)
+//                .build();
+//        outboxEntry = syncOutboxCentralRepository.save(outboxEntry);
+//        log.info("[AccessLogSync] Outbox entry created. SyncId: {}", outboxEntry.getSyncId());
+//
+//        return outboxEntry.getSyncId();
+//    }
+//
+//    @Transactional(readOnly = true)
+//    public List<AccessLog> fetchUnsyncedLogs() {
+//        return accessLogRepository.findUnsyncedLogs(PageRequest.of(0, BATCH_SIZE));
+//    }
+
+    
+//    @Transactional
+//    public void markSyncResultOutbox(UUID syncId) {
+//        try {
+//            SyncOutboxCentral outboxEntry = syncOutboxCentralRepository
+//                    .findById(syncId)
+//                    .orElseThrow(() -> new IllegalStateException(
+//                                    "Outbox entry not found for SyncId: " + syncId));
+//            outboxEntry.setProcessed(true);
+//            syncOutboxCentralRepository.save(outboxEntry);
+//
+//        } catch (Exception ex) {
+//            log.warn("[AccessLogSync] Failed to update SyncInboxCentral. " +
+//                            "AccessLog sync status is unaffected. SyncId: {}", syncId, ex);
+//        }
+//
+//    }
+}

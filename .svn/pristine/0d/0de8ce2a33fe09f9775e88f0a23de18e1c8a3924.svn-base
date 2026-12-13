@@ -1,0 +1,17 @@
+//package com.dgca.bcas.dto.request;
+//
+//import jakarta.validation.constraints.NotBlank;
+//import lombok.AllArgsConstructor;
+//import lombok.Data;
+//import lombok.NoArgsConstructor;
+//
+//@Data
+//@NoArgsConstructor
+//@AllArgsConstructor
+//public class ZoneSyncDTO {
+//
+//    @NotBlank(message = "zone is required")
+//    private String zone;
+//
+////    private List<GateRequestDTO> gates;
+//}

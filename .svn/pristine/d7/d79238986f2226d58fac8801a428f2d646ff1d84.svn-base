@@ -1,0 +1,23 @@
+//package com.dgca.bcas.dto.response;
+//
+//import java.util.UUID;
+//
+//import lombok.AllArgsConstructor;
+//import lombok.Builder;
+//import lombok.Data;
+//import lombok.NoArgsConstructor;
+//
+//@Data
+//@Builder
+//@NoArgsConstructor
+//@AllArgsConstructor
+//public class ZoneResponseDTO {
+//
+//    private UUID zoneId;
+//    private String zoneCode;
+//    private String status;
+//
+////    private List<GateResponseDTO> gates;
+//    
+//
+//}

@@ -1,0 +1,37 @@
+//package com.dgca.bcas.controller;
+//
+//import java.util.Map;
+//
+//import org.slf4j.Logger;
+//import org.slf4j.LoggerFactory;
+//import org.springframework.web.bind.annotation.PostMapping;
+//import org.springframework.web.bind.annotation.RequestBody;
+//import org.springframework.web.bind.annotation.RequestMapping;
+//import org.springframework.web.bind.annotation.RestController;
+//
+//import com.dgca.bcas.security.DigitalSignatureService;
+//import com.dgca.bcas.security.SignatureVerificationFilter;
+//
+//import lombok.RequiredArgsConstructor;
+//
+//@RestController
+//@RequestMapping("/test")
+//@RequiredArgsConstructor
+//public class SignatureTestController {
+//    private static final Logger logger = LoggerFactory.getLogger(SignatureVerificationFilter.class);
+//
+//    private final DigitalSignatureService digitalSignatureService;
+//
+//    @PostMapping("/sign")
+//    public Map<String, String> sign(@RequestBody String payload) {
+//    	
+//    	logger.info("Signing payload:\n{}", payload);
+//
+//        String signature = digitalSignatureService.sign(payload);
+//
+//        return Map.of(
+//                "payload", payload,
+//                "signature", signature
+//        );
+//    }
+//}

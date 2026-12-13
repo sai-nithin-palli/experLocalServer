@@ -1,0 +1,185 @@
+================================================================================
+  BCAS Auto-Start Cron Job — Setup & Edit Guide
+================================================================================
+
+
+WHICH SCRIPTS TO USE?
+----------------------
+
+  For Ubuntu / Debian:
+    - bcas_install_cron.sh   (installer)
+    - bcas_start.sh          (startup script)
+
+  For RHEL / CentOS / Rocky / Alma:
+    - bcas_install_cron_rhel.sh   (installer)
+    - bcas_start_rhel.sh          (startup script)
+
+
+================================================================================
+PART A: UBUNTU / DEBIAN SETUP
+================================================================================
+
+1. Copy both scripts to the Linux server — place them in the same folder:
+     - bcas_start.sh
+     - bcas_install_cron.sh
+
+2. Run the installer script:
+     sudo sh bcas_install_cron.sh
+
+3. Verify the cron job is registered:
+     sudo crontab -l
+
+   You should see:
+     # BCAS Auto-Start on Reboot
+     @reboot /bin/sh /opt/BCAS/BCASDeploy/bcas_start.sh
+
+4. That's it. From now on, every time the server reboots,
+   the BCAS application will start automatically.
+
+
+================================================================================
+PART B: RHEL / CENTOS / ROCKY / ALMA SETUP
+================================================================================
+
+1. Copy both RHEL scripts to the Linux server — place them in the same folder:
+     - bcas_start_rhel.sh
+     - bcas_install_cron_rhel.sh
+
+2. Run the RHEL installer script:
+     sudo sh bcas_install_cron_rhel.sh
+
+   The installer will automatically:
+     - Install the cronie package (if missing) via dnf/yum
+     - Enable and start the crond service
+     - Restore SELinux context on deployed scripts
+     - Register the @reboot cron job
+
+3. Verify the cron job is registered:
+     sudo crontab -l
+
+   You should see:
+     # BCAS Auto-Start on Reboot
+     @reboot /bin/sh /opt/BCAS/BCASDeploy/bcas_start_rhel.sh
+
+4. That's it. From now on, every time the server reboots,
+   the BCAS application will start automatically.
+
+
+================================================================================
+PART C: EDITING THE CRON JOB (Both OS)
+================================================================================
+
+Option 1 — Edit the cron entry itself (change schedule/path):
+
+     sudo crontab -e
+
+   This opens root's crontab in a text editor (vi/nano).
+   You can modify or delete the @reboot line, then save and exit.
+
+
+Option 2 — Edit the startup script (change JVM args, command, etc.):
+
+   Ubuntu:
+     sudo nano /opt/BCAS/BCASDeploy/bcas_start.sh
+
+   RHEL:
+     sudo nano /opt/BCAS/BCASDeploy/bcas_start_rhel.sh
+
+   Edit whatever you need (e.g. change -Xmx10G to -Xmx8G),
+   save, and exit. Changes take effect on next reboot.
+
+
+Option 3 — Remove the cron job entirely:
+
+     sudo crontab -e
+
+   Delete the two BCAS lines:
+     # BCAS Auto-Start on Reboot
+     @reboot /bin/sh /opt/BCAS/BCASDeploy/bcas_start.sh
+     (or bcas_start_rhel.sh for RHEL)
+   Save and exit.
+
+
+================================================================================
+QUICK REFERENCE
+================================================================================
+
+  UBUNTU / DEBIAN
+  ---------------------------------------------------------------
+  Task                     Command
+  -----------------------  ------------------------------------------------
+  Install cron job         sudo sh bcas_install_cron.sh
+  View cron job            sudo crontab -l
+  Edit cron schedule       sudo crontab -e
+  Edit startup script      sudo nano /opt/BCAS/BCASDeploy/bcas_start.sh
+  Remove cron job          sudo crontab -e  (delete the BCAS lines)
+  Check auto-start logs    cat /opt/BCAS/BCASDeploy/bcas_autostart.log
+  Check cron service       systemctl status cron
+
+  RHEL / CENTOS / ROCKY / ALMA
+  ---------------------------------------------------------------
+  Task                     Command
+  -----------------------  ------------------------------------------------
+  Install cron job         sudo sh bcas_install_cron_rhel.sh
+  View cron job            sudo crontab -l
+  Edit cron schedule       sudo crontab -e
+  Edit startup script      sudo nano /opt/BCAS/BCASDeploy/bcas_start_rhel.sh
+  Remove cron job          sudo crontab -e  (delete the BCAS lines)
+  Check auto-start logs    cat /opt/BCAS/BCASDeploy/bcas_autostart.log
+  Check cron service       systemctl status crond
+  Check SELinux            getenforce
+  Check SELinux denials    sudo ausearch -m avc -ts recent
+  Open firewall port       sudo firewall-cmd --permanent --add-port=PORT/tcp && sudo firewall-cmd --reload
+
+
+================================================================================
+WHAT HAPPENS ON REBOOT
+================================================================================
+
+  UBUNTU (bcas_start.sh)
+  -----------------------
+  Step 1:  Sources .bashrc to load JAVA_HOME
+           (fallback: /opt/BCAS/BCASSoftwaresDownloads/java)
+  Step 2:  Waits up to 120 seconds for PostgreSQL to become ready
+  Step 3:  Checks if bcas.jar is already running (skips if yes)
+  Step 4:  Runs the application:
+             JVMARGS="-Xms512M -Xmx10G"
+             java $JVMARGS -jar bcas.jar --spring.config.location=application.properties
+  Logs:    /opt/BCAS/BCASDeploy/bcas_autostart.log
+
+
+  RHEL (bcas_start_rhel.sh) — additional steps
+  ----------------------------------------------
+  Step 0:  Augments PATH with /usr/pgsql-*/bin/ (RHEL PostgreSQL paths)
+  Step 1:  Sources .bashrc AND /etc/profile.d/java*.sh for JAVA_HOME
+           (fallback: /opt/BCAS/BCASSoftwaresDownloads/java)
+  Step 1a: Logs SELinux mode and shows troubleshooting hints if enforcing
+  Step 2:  Waits up to 120 seconds for PostgreSQL to become ready
+  Step 3:  Checks if bcas.jar is already running (skips if yes)
+  Step 4:  Runs the application:
+             JVMARGS="-Xms512M -Xmx10G"
+             java $JVMARGS -jar bcas.jar --spring.config.location=application.properties
+  Logs:    /opt/BCAS/BCASDeploy/bcas_autostart.log
+
+
+================================================================================
+RHEL-SPECIFIC TROUBLESHOOTING
+================================================================================
+
+  Problem                          Solution
+  -------------------------------- ------------------------------------------------
+  pg_isready not found             RHEL installs to /usr/pgsql-*/bin/. The RHEL
+                                   script handles this automatically.
+
+  JAR fails silently               Check SELinux: sudo ausearch -m avc -ts recent
+                                   Temp fix: sudo setenforce 0 (reverts on reboot)
+                                   Perm fix: create a proper SELinux policy
+
+  crond not starting on boot       sudo systemctl enable crond
+
+  Firewall blocking app port       sudo firewall-cmd --permanent --add-port=PORT/tcp
+                                   sudo firewall-cmd --reload
+
+  cronie not installed             sudo yum install cronie  (or sudo dnf install cronie)
+
+================================================================================

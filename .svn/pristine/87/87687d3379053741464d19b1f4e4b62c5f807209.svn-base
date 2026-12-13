@@ -1,0 +1,50 @@
+//package com.dgca.bcas.dto.request;
+//
+//import java.math.BigDecimal;
+//import java.time.LocalDateTime;
+//
+//import com.dgca.bcas.enums.AccessDecision;
+//import com.dgca.bcas.enums.EventType;
+//import com.dgca.bcas.enums.PunchType;
+//
+//import jakarta.validation.constraints.NotBlank;
+//import lombok.AllArgsConstructor;
+//import lombok.Builder;
+//import lombok.Data;
+//import lombok.NoArgsConstructor;
+//
+//@Data
+//@Builder
+//@NoArgsConstructor
+//@AllArgsConstructor
+//public class LogDTO
+//{
+//    @NotBlank(message = "txnId is required")
+//    private String txnId;
+//
+//    private String deviceCode;
+//
+//    private String deviceSerialNo;
+//
+////    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
+//    private LocalDateTime eventTime;
+//
+//    private EventType eventType; 
+//
+//    private String terminal;
+//
+//    private String zone;
+//    
+//    private String doorId;
+//
+//    private String aep;
+//
+//    private AccessDecision decision; 
+//
+//    private BigDecimal matchScore;
+//
+//    private String denyReason;
+//    
+//    private PunchType punchType;
+//
+//}

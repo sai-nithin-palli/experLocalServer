@@ -1,0 +1,20 @@
+package com.dgca.bcas.enums;
+
+public enum AEPType { //changed EmploymentType to AEPType
+	PERMANANT(0),
+	TEMP(1);
+	
+
+      private final int value;
+
+      AEPType(int value) { this.value = value; }
+
+      public int getValue() { return value; }
+
+      public static AEPType fromValue(int value) {
+          for (AEPType s : values()) {
+              if (s.value == value) return s;
+          }
+          throw new IllegalArgumentException("Unknown status value: " + value);
+      }
+}

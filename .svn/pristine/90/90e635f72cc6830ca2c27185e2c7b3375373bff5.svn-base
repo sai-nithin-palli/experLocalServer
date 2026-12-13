@@ -1,0 +1,12 @@
+package com.dgca.bcas.repository;
+
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.stereotype.Repository;
+
+import com.dgca.bcas.entity.sync.SyncAccessOutboxCentral;
+import com.dgca.bcas.entity.sync.SyncHeartbeatOutboxCentral;
+
+@Repository
+public interface SyncHeartbeatOutboxCentralRepository extends JpaRepository<SyncHeartbeatOutboxCentral, Long> {
+	
+}

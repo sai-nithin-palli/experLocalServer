@@ -1,0 +1,163 @@
+BCAS LOCAL SERVER - E2E TEST GUIDE  (use with BCAS_Bruno_API_Requests.txt, run blocks in order)
+==================================================================================================
+
+0. ONE-TIME SETUP
+--------------------------------------------------------------------------------------------------
+a) Fresh database + fresh keystore (requests use fixed v1/v2 keys; old rows with other material -> 400 conflicts)
+     psql -U postgres -c "CREATE DATABASE bcas_e2e"          (tables are auto-created: ddl-auto=update)
+b) application.properties (or pass each as --key=value on the java -jar command line):
+     spring.datasource.url=jdbc:postgresql://localhost:5432/bcas_e2e
+     bcas.keystore.path=keys/bcas-e2e.jceks
+     mock.enabled=true
+     mock.central.mode=SUCCESS
+     mock.device.mode=SUCCESS
+     key.destination.validation.enabled=true                 <- turns ON both pre-send checks
+     device.sync.url=http://localhost:8083/BCAS/restService/mock-device/setDeviceDetails
+     device.aep.url=http://localhost:8083/BCAS/restService/mock-device/setBulkAEPData
+     device.set-encryption-key.url=http://localhost:8083/BCAS/restService/mock-device/setEncryptionKey
+       (the defaults point to port 8080 -> every push to the vendor fails with "Device unreachable")
+c) Start the app. Startup log must show:  "Signature filter active on 7 of 8 registered sync paths"
+   (the ERROR for /syncAirportData is expected - that controller is commented out).
+d) Scheduler timing with default config: data schedulers every 30s, KeySyncScheduler every 60s.
+   "wait for sync" below = wait up to ~60s and re-run the query.
+
+Logs (logs/ folder): heartbeat.log | access-log.log | alert.log | aep-device.log | device-status.log
+                     key-sync.log (setEncryptionKey, addKey, setDeviceKeySyncStatus, KeySyncScheduler)
+                     error.log (all WARN/ERROR) | BCAS.log (everything)
+Every line has [requestId] [direction]: grep the requestId (e.g. AL-REQ-0001, AEP-REQ-0002, KEYSYNC-8, HB-S3).
+Mock lines to look for:  [MOCK mock-central/...] requestId=... mode=SUCCESS signatureValid=true
+                         (signatureValid=true = the local server signed the outbound call correctly)
+
+1. STATUS CODES
+--------------------------------------------------------------------------------------------------
+inbox  processing_status : 1=RECEIVED  3=PROCESSED  4=FAILED          (is_synced t/f)
+central outbox status    : 0=PENDING   1=SYNCED     2=FAILED          (sync_outbox_central, sync_access_outbox_central, sync_heartbeat_outbox_central)
+device outbox status     : 0=PENDING   1=PUSHED     2=SUCCESS  3=FAILED (sync_outbox_device)
+key_sync_outbox          : READY -> SYNCED | FAILED (FAILED retried every tick, no limit)
+
+2. QUERIES (save them in your SQL client)
+--------------------------------------------------------------------------------------------------
+-- Q1 keys
+SELECT key_id, source, vendor_code, key_type, key_version FROM key_management ORDER BY key_id;
+
+-- Q2 key sync state
+SELECT o.sync_id, k.source||'/'||k.key_type||'/'||k.key_version AS key, o.destination, o.target_vendor_code,
+       o.sync_status, o.retry_count, o.next_retry_at, left(o.error_message,60) AS err
+  FROM key_sync_outbox o JOIN key_management k USING (key_id) ORDER BY o.sync_id;
+
+-- Q3 all inbox rows + the key their payload is encrypted with
+SELECT 'heartbeat' AS flow, i.sync_id, i.request_id AS ref, i.processing_status AS st, i.is_synced,
+       k.source||'/'||k.key_type||'/'||k.key_version AS enc_key, i.failure_reason AS reason
+  FROM sync_heartbeat_inbox_device i JOIN sync_heartbeat_payload_store p USING (payload_id) JOIN key_management k ON k.key_id = p.encryption_key_id
+UNION ALL SELECT 'access', i.sync_id, i.request_id, i.processing_status, i.is_synced, k.source||'/'||k.key_type||'/'||k.key_version, i.failure_reason
+  FROM sync_access_inbox_device i JOIN sync_access_payload_store p USING (payload_id) JOIN key_management k ON k.key_id = p.encryption_key_id
+UNION ALL SELECT i.entity_type, i.sync_id, coalesce(i.request_id, i.transaction_id), i.processing_status, i.is_synced, k.source||'/'||k.key_type||'/'||k.key_version, i.failure_reason
+  FROM sync_inbox_device i JOIN sync_payload_store p USING (payload_id) JOIN key_management k ON k.key_id = p.encryption_key_id
+UNION ALL SELECT 'central:'||i.entity_type, i.sync_id, i.request_id, i.processing_status, i.is_synced, k.source||'/'||k.key_type||'/'||k.key_version, i.error_message
+  FROM sync_inbox_central i JOIN sync_payload_store p USING (payload_id) JOIN key_management k ON k.key_id = p.encryption_key_id
+ORDER BY 1, 2;
+
+-- Q4 all outbox rows
+SELECT 'hb' AS t, sync_id, entity_id, status FROM sync_heartbeat_outbox_central
+UNION ALL SELECT 'access', sync_id, entity_id, status FROM sync_access_outbox_central
+UNION ALL SELECT 'central:'||entity_type, sync_id, entity_id, status FROM sync_outbox_central
+UNION ALL SELECT 'device:'||entity_type, sync_id, entity_id, status FROM sync_outbox_device ORDER BY 1, 2;
+
+-- SQL-MARK-KEY: tell BCAS a vendor SECRET already exists at Central (used in E03 and G02, change 'v2')
+INSERT INTO key_sync_outbox (key_id, destination, target_vendor_code, sync_status, synced_at, retry_count,
+                             error_message, created_at, created_by, updated_at, updated_by)
+SELECT k.key_id, 'CENTRAL', NULL, 'SYNCED', now(), 0, 'MANUAL: key already known to Central', now(), 'MANUAL', now(), 'MANUAL'
+  FROM key_management k
+ WHERE k.source = 'VENDOR' AND k.vendor_code = 'VEN01' AND k.key_type = 'SECRET' AND k.key_version = 'v2'
+   AND NOT EXISTS (SELECT 1 FROM key_sync_outbox o WHERE o.key_id = k.key_id AND o.destination = 'CENTRAL');
+
+3. STEP BY STEP
+--------------------------------------------------------------------------------------------------
+A01-A07  addKey x7  -> all 200 SUCCESS (order matters: vendor keys before Loc_Public).
+         Q1: 7 rows  VENDOR/VEN01 Ven_Public+SECRET v1 | CENTRAL/NA Cen_Public+SECRET+KEK v1 | LOCAL_SERVER Loc_Private+Loc_Public v1
+         Q2: 2 rows  Loc_Public/v1 -> CENTRAL and -> VENDOR/VEN01, READY.  Wait for sync -> both SYNCED.
+         key-sync.log: "POST .../mock-central/set-encryption-key destination=CENTRAL keyVersion=v1"
+                       "[MOCK mock-central/set-encryption-key] requestId=KEYSYNC-1 ... signatureValid=true"
+                       "Key delivered to CENTRAL for SyncId=1" (and VENDOR for SyncId=2)
+A08      duplicate addKey -> 400 BCAS0119, Q1 still 7 rows.
+
+SEED     Run right after A08 (before section B). Marks the v1 Central/Vendor keys as already present at the
+         other side, so the pre-send check "is the payload's encryption key at the destination" passes:
+
+INSERT INTO key_sync_outbox (key_id, destination, target_vendor_code, sync_status, synced_at, retry_count,
+                             error_message, created_at, created_by, updated_at, updated_by)
+SELECT k.key_id,
+       CASE WHEN k.source = 'VENDOR' THEN 'CENTRAL' ELSE 'VENDOR' END,
+       CASE WHEN k.source = 'CENTRAL' THEN 'VEN01' END,
+       'SYNCED', now(), 0, 'SEED: exchanged offline at installation', now(), 'SEED', now(), 'SEED'
+  FROM key_management k
+ WHERE k.key_version = 'v1'
+   AND (   (k.source = 'VENDOR'  AND k.key_type IN ('Ven_Public', 'SECRET'))
+        OR (k.source = 'CENTRAL' AND k.key_type IN ('Cen_Public', 'SECRET', 'KEK')))
+   AND NOT EXISTS (SELECT 1 FROM key_sync_outbox o WHERE o.key_id = k.key_id);
+
+         -> "INSERT 0 5". Q2: 7 rows, all SYNCED.
+         (Do NOT use the backfill SQL in the application.properties comment - it references a column
+          sync_channel that does not exist and the old key type 'PRIVATE'.)
+
+B01-B05  vendor -> local, all 200.  Q3: 5 rows st=1, enc_key=VENDOR/SECRET/v1.  After ~30s: st=3, is_synced=t; Q4 rows status 1.
+         Each flow log shows "Verifying signature. path=... source=VENDOR, vendorCode=VEN01, keyVersion=v1",
+         "Signature verified", then from the scheduler "POST .../mock-central/<flow> destination=CENTRAL keyVersion=v1 secretKeyVersion=v1"
+         and "[MOCK ...] signatureValid=true".
+         If you send B within ~60s of A07: "Deferring SyncId=.. NO local signing public key has ever been explicitly synced
+         to CENTRAL" - normal, it goes on the next tick. Without SEED: "key version=v1 not yet synced to CENTRAL" forever.
+C01-C02  central -> local, 200.  Q3 central:AEP_SYNC / central:DEVICE_SYNC enc_key=CENTRAL/SECRET/v1 -> st=3.
+         Q4 device:AEP_SYNC / device:DEVICE_SYNC status 2. aep-device.log: "POST .../mock-device/setBulkAEPData destination=VENDOR".
+
+D01-D13  negatives - check HTTP status/body and the reason in error.log:
+         D01 401 "Missing X-Signature header"            D02 401 "Signature verification FAILED (canonical + raw)"
+         D03 401 "Signing key version not provisioned"   D04 401 "Missing X-Vendor-Code header for vendor endpoint"
+         D05 401 lower-case vendor code -> key lookup for vendorCode=ven01 fails
+         D06 409 BCAS0118 secret v9 not provisioned     D07 500 BCAS0105 (missing X-Secret-Key-Version -> generic handler)
+         D08/D09 200 "Idempotent response: already processed" (Q3 row count unchanged)
+         D10 409 BCAS0104 duplicate key on sync_inbox_central (AEP has no idempotency check)
+         D11/D12 400 BCAS0100 validation        D13 401 vendor key on a central endpoint
+         After D: Q3 row count must be the same as after C (no rejected request may create rows).
+
+E01      Central pushes SECRET v2 -> 200. Q1: CENTRAL/NA/SECRET/v2.  Q2: new row CENTRAL/SECRET/v2 -> VENDOR VEN01 READY.
+E02      send IMMEDIATELY after E01 -> 200. aep-device.log: "Deferring SyncId=.. key version=v2 not yet synced to VENDOR"
+         (Q3 AEP-REQ-0002 stays st=1). After key sync: Q2 row SYNCED, key-sync.log "Created vendor SECRET mirror: ... keyVersion=v2",
+         Q1 new row VENDOR/VEN01/SECRET/v2 (mirror), next AEP tick -> AEP-REQ-0002 st=3.
+E03      send only AFTER the mirror exists (earlier = 409 BCAS0118) -> 200, Q3 enc_key=VENDOR/SECRET/v2.
+         KNOWN GAP: stays st=1 forever, access-log.log every tick "Deferring SyncId=.. key version=v2 not yet synced to CENTRAL"
+         (the mirror has no key_sync_outbox row to CENTRAL). Run SQL-MARK-KEY with 'v2' -> next tick st=3.
+E04      Central pushes Cen_Public v2 -> 200. Q1 CENTRAL/Cen_Public/v2, Q2 new row -> VENDOR, SYNCED after key sync.
+E05      central request signed with NEW key v2 -> 200 ("Verifying signature ... keyVersion=v2"), DEV-REQ-0002 -> st=3.
+E06      Central pushes KEK v2 -> 200. After key sync: Q2 SYNCED + Q1 mirror VENDOR/VEN01/KEK/v2 ("Created vendor KEK mirror").
+E07      Vendor pushes Ven_Public v2 -> 200. Q1 VENDOR/VEN01/Ven_Public/v2, Q2 row -> CENTRAL, SYNCED after key sync
+         (mock-central/set-encryption-key, encrypted with the latest Central SECRET = v2: "secretKeyVersion=v2").
+E08      vendor request signed with NEW key v2 -> 200, forwarded to central.
+E09      200, key-sync.log "Key already provisioned, treating as idempotent"; Q1/Q2 unchanged.
+E10      400 BCAS0119 "Key version v2 already exists with conflicting key data."   E11 400 BCAS0100 "Vendor source is only permitted to push PUBLIC keys"
+E12      400 BCAS0120 "Unable to decrypt key details..."      E13 409 BCAS0118     E14 401
+         After E10-E14: Q1/Q2 unchanged.
+
+F01      Loc_Private v2 -> 200, key-sync.log "Cached LOCAL_SERVER signing key evicted". Outbound calls still keyVersion=v1.
+F02      Loc_Public v2 -> 200, Q2 two new rows (CENTRAL, VENDOR/VEN01) READY -> SYNCED.
+         Those two pushes are still signed with v1 (key-sync.log KEYSYNC-<id> "keyVersion=v1") - correct, the peer does not know v2 yet.
+F03      after F02 rows are SYNCED -> 200. heartbeat.log: "Loaded LOCAL_SERVER signing key for destination CENTRAL. keyVersion=v2",
+         "POST .../mock-central/device-heartbeat destination=CENTRAL keyVersion=v2", "[MOCK ...] signatureValid=true".
+
+G01      vendor SECRET v3 via addKey -> 200 (no Q2 row is created for it).
+G02      -> 200, Q3 AL-REQ-0003 enc_key=VENDOR/SECRET/v3 st=1. access-log.log every tick:
+         "Deferring SyncId=.. key version=v3 not yet synced to CENTRAL". Status stays 1 (not FAILED).
+         Run SQL-MARK-KEY with 'v3' -> next tick st=3.
+
+H        failure modes - restart the app with different mock modes, then send the H block(s):
+         mock.central.mode=500 & mock.device.mode=500, send H01 H03 H04 H05:
+            AL-REQ-0101 / AEP-REQ-0101 stay st=1; Q4 gets a NEW FAILED outbox row on every tick (2 / 3);
+            logs "Central server unavailable during RECEIVED phase" / "Device unavailable ...".
+            Q2 Loc_Public/v3 -> CENTRAL: FAILED retry_count=1, retried every tick; the VENDOR row stays READY
+            (the key-sync run stops at the first unreachable destination).
+         mock.central.mode=FAILED & mock.device.mode=FAILED, send H02:
+            AL-REQ-0101, SA-TXN-0101, AEP-REQ-0101 -> st=4, reason "Mock ... validation failure", retried every tick.
+            Q2 Loc_Public/v3 rows -> FAILED (a FAILURE body is permanent, never retried).
+         (mock mode 400 = 4xx = permanent failure: inbox st=4; key rows FAILED "Rejected with 400 BAD_REQUEST")
+         back to SUCCESS: st=4 rows are retried -> st=3. FAILED key rows need a manual re-queue:
+            UPDATE key_sync_outbox SET sync_status='READY', retry_count=0, next_retry_at=NULL, error_message=NULL WHERE sync_status='FAILED';
+            -> SYNCED on the next key-sync tick, after which outbound calls sign with Loc v3.

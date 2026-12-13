@@ -1,0 +1,54 @@
+package com.dgca.bcas.service;
+
+import org.springframework.stereotype.Service;
+
+import com.dgca.bcas.dto.request.DeviceRegisterRequestDTO;
+import com.dgca.bcas.dto.response.DeviceRegisterResponseDTO;
+import com.dgca.bcas.entity.sync.SyncInboxCentral;
+import com.dgca.bcas.exception.BadRequestException;
+import com.dgca.bcas.exception.ResourceNotFoundException;
+
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+
+@Slf4j
+@Service
+@RequiredArgsConstructor
+public class DeviceSyncService 
+{
+    private final SyncIngestionService syncIngestionService;
+//    private final DeviceService deviceService;
+
+    public DeviceRegisterResponseDTO syncDeviceData(DeviceRegisterRequestDTO request) 
+    {
+    	SyncInboxCentral inboxEntry=null;
+    	try
+    	{
+    		inboxEntry = syncIngestionService.processDeviceSync(request);
+    		
+//            DeviceRegisterResponseDTO result = deviceService.saveDevices(request);
+//    		syncIngestionService.markProcessed(inboxEntry);
+    		log.info("Device sync completed:");
+
+            return DeviceRegisterResponseDTO.builder()
+                    .requestId(request.getRequestId())
+                    .status("SUCCESS")
+                    .errorCode("")
+                    .errorMessage("")
+                    .build();
+
+//            return result;
+
+    	} catch (BadRequestException | ResourceNotFoundException ex)
+    	{
+            log.error("Device sync failed due to", ex.getMessage());
+            syncIngestionService.markFailed(inboxEntry, ex.getMessage()); // ← added
+            throw ex; 
+        } catch (Exception ex) 
+    	{
+            log.error("Unexpected error during Device sync due to", ex);
+            syncIngestionService.markFailed(inboxEntry, ex.getMessage()); // ← added
+            throw ex;
+        }
+    }
+}

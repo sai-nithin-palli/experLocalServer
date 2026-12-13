@@ -1,0 +1,38 @@
+//package com.dgca.bcas.dto.request;
+//
+//import java.util.List;
+//
+//import jakarta.validation.Valid;
+//import jakarta.validation.constraints.NotBlank;
+//import jakarta.validation.constraints.Pattern;
+//import jakarta.validation.constraints.Size;
+//import lombok.AllArgsConstructor;
+//import lombok.Data;
+//import lombok.NoArgsConstructor;
+//
+//@Data
+//@NoArgsConstructor
+//@AllArgsConstructor
+//public class AirportRequestDTO {
+//
+//    @NotBlank(message = "Airport code is required")
+//    @Size(max = 10, message = "Airport code must not exceed 10 characters")
+//    private String airportCode;
+//
+//    @NotBlank(message = "Airport name is required")
+//    @Size(max = 150, message = "Airport name must not exceed 150 characters")
+//    private String airportName;
+//
+//    @Size(max = 100, message = "City must not exceed 100 characters")
+//    private String city;
+//
+//    @Size(max = 100, message = "State must not exceed 100 characters")
+//    private String state;
+//
+//    @NotBlank(message = "Status is required")
+//    @Pattern(regexp = "ACTIVE|INACTIVE", message = "Status must be ACTIVE or INACTIVE")
+//    private String status;
+//
+//    @Valid
+//    private List<TerminalInAirportRequestDTO> terminals;
+//}

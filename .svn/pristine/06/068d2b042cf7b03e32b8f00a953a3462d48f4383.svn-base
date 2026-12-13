@@ -1,0 +1,39 @@
+package com.dgca.bcas.controller;
+
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RestController;
+
+import com.dgca.bcas.dto.request.UpdateDeviceStatusRequestDTO;
+import com.dgca.bcas.dto.response.UpdateDeviceStatusResponseDTO;
+import com.dgca.bcas.service.UpdateDeviceStatusService;
+
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+
+@Slf4j
+@RestController
+@RequiredArgsConstructor
+public class UpdateDeviceStatusController
+{
+	 private final UpdateDeviceStatusService updateDeviceStatusService;
+
+	    @PostMapping("/updateAEPDeviceSyncStatus")
+	    public ResponseEntity<UpdateDeviceStatusResponseDTO> syncUpdateDeviceStatus(
+	            @Valid @RequestBody UpdateDeviceStatusRequestDTO request) 
+	    {
+
+	        try {
+	        	UpdateDeviceStatusResponseDTO result =updateDeviceStatusService.syncUpdateDeviceStatus(request);
+	            return ResponseEntity.ok( result);
+	            
+	        }catch (Exception e) 
+	        {
+                log.error("Error while updating device sync status", e);
+                throw e;
+            }
+    }
+
+}

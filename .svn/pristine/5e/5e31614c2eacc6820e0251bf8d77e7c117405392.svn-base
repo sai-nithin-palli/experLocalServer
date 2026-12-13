@@ -1,0 +1,220 @@
+//package com.dgca.bcas.service;
+//
+//import com.dgca.bcas.dto.request.GateRequestDTO;
+//import com.dgca.bcas.dto.request.ZoneInTerminalRequestDTO;
+//import com.dgca.bcas.dto.request.ZoneSyncDTO;
+//import com.dgca.bcas.dto.response.ZoneResponseDTO;
+//import com.dgca.bcas.entity.master.MasterAirport;
+//import com.dgca.bcas.entity.master.MasterGate;
+//import com.dgca.bcas.entity.master.MasterTerminal;
+//import com.dgca.bcas.entity.master.MasterZone;
+//import com.dgca.bcas.enums.CommonStatus;
+//import com.dgca.bcas.exception.ResourceNotFoundException;
+//import com.dgca.bcas.repository.MasterAirportRepository;
+//import com.dgca.bcas.repository.MasterGateRepository;
+//import com.dgca.bcas.repository.MasterTerminalRepository;
+//import com.dgca.bcas.repository.MasterZoneRepository;
+//import lombok.RequiredArgsConstructor;
+//import lombok.extern.slf4j.Slf4j;
+//
+//import java.util.List;
+//import java.util.Optional;
+//
+//import org.springframework.stereotype.Service;
+//import org.springframework.transaction.annotation.Transactional;
+//import org.springframework.util.CollectionUtils;
+//
+//@Slf4j
+//@Service
+//@RequiredArgsConstructor
+//public class ZoneService
+//{	
+//    private final MasterZoneRepository zoneRepository;
+//    private final MasterGateRepository gateRepository;
+//
+//    public void processZone(ZoneSyncDTO dto, MasterTerminal terminal,String transactionType)
+//	{
+//    	    Optional<MasterZone> zoneOptional = zoneRepository.findByZoneCodeAndTerminal_TerminalId(dto.getZone(),
+//    	    									terminal.getTerminalId());
+//    	    MasterZone zone;
+//    	    if ("DELETE".equalsIgnoreCase(transactionType))
+//    	    {
+//    	        zone = zoneOptional.orElseThrow(() ->
+//    	                new ResourceNotFoundException(
+//    	                        "ZONE_NOT_FOUND",
+//    	                        "Zone does not exist in system: "
+//    	                                + dto.getZone()));
+//    	        zone.setStatus(CommonStatus.INACTIVE);
+//    	    }
+//    	    else if ("UPDATE".equalsIgnoreCase(transactionType))
+//    	    {
+//    	        zone = zoneOptional.orElseThrow(() ->
+//    	                new ResourceNotFoundException(
+//    	                        "ZONE_NOT_FOUND",
+//    	                        "Zone does not exist for update: "
+//    	                                + dto.getZone()));
+//    	        
+//    	        zone.setZoneCode(dto.getZone());
+//    	        zone.setStatus(CommonStatus.ACTIVE);
+//    	    }
+//    	    else
+//    	    {
+//    	        zone = zoneOptional.orElse(
+//    	        		MasterZone.builder()
+//    	                .zoneCode(dto.getZone())
+//    	                .status(CommonStatus.ACTIVE)
+//    	                .build());
+//    	    }
+//
+//    	    zone = zoneRepository.save(zone);
+//
+//    	    if (!CollectionUtils.isEmpty(dto.getGates()))
+//    	    {
+//    	        upsertGate(dto.getGates(), zone, transactionType);
+//    	    }
+//	}
+//    
+//    public void upsertGate(List<GateRequestDTO> gates,MasterZone zone,String transactionType)
+//		{
+//		for (GateRequestDTO dto : gates)
+//			{
+//			Optional<MasterGate> gateOptional =gateRepository.findByGateCodeAndZone_ZoneId( dto.getGateCode(),zone.getZoneId());
+//			MasterGate gate;
+//			
+//			if ("DELETE".equalsIgnoreCase(transactionType))
+//				{
+//				 gate = gateOptional.orElseThrow(() ->
+//				         new ResourceNotFoundException(
+//				                 "GATE_NOT_FOUND",
+//				                 "Gate does not exist in system: "
+//				                         + dto.getGateCode()));
+//				
+//				 gate.setStatus(CommonStatus.INACTIVE);
+//				}
+//			else if ("UPDATE".equalsIgnoreCase(transactionType))
+//				{
+//				 gate = gateOptional.orElseThrow(() ->
+//				         new ResourceNotFoundException(
+//				                 "GATE_NOT_FOUND",
+//				                 "Gate does not exist for update: "
+//				                         + dto.getGateCode()));
+//				
+//				 gate.setZone(zone);
+//				 gate.setGateCode(dto.getGateCode());
+//				 gate.setStatus(CommonStatus.ACTIVE);
+//				}
+//			else
+//				{
+//				 gate = MasterGate.builder()
+//				         .zone(zone)
+//				         .gateCode(dto.getGateCode())
+//				//       .gateType(dto.getGateType())
+//				         .status(CommonStatus.ACTIVE)
+//				         .build();
+//				}
+//			gateRepository.save(gate);
+//		}
+//		}
+//   
+////    @Transactional
+////    public void upsertZone(ZoneRequestDTO request) {
+////        MasterAirport airport = airportRepository
+////                .findByAirportCode(request.getAirportCode())
+////                .orElseThrow(() -> new ResourceNotFoundException(
+////                        "AIRPORT_NOT_FOUND",
+////                        "Airport not found with code: " + request.getAirportCode()));
+////
+////        MasterTerminal terminal = terminalRepository
+//////                .findByTerminalCodeAndAirport(request.getTerminalCode(), airport)
+////        		.findByTerminalCodeAndAirport_AirportId(request.getTerminalCode(), airport.getAirportId())
+////                .orElseThrow(() -> new ResourceNotFoundException(
+////                        "TERMINAL_NOT_FOUND",
+////                        "Terminal not found with code: " + request.getTerminalCode()
+////                                + " under airport: " + request.getAirportCode()));
+////        
+////        upsertZoneUnderTerminal(new ZoneInTerminalRequestDTO(
+////        		request.getZoneCode(),
+////        		request.getZoneName(),
+////        		request.getStatus(),
+////        		request.getGates()),
+////        		terminal);
+////    }
+//    
+//    /**
+//     * Called internally from TerminalService and AirportService.
+//     * Joins the caller's transaction automatically.
+//     */
+////    public void upsertZoneUnderTerminal(ZoneInTerminalRequestDTO dto, MasterTerminal terminal) {
+////        MasterZone zone = zoneRepository
+//////                .findByZoneCodeAndTerminal(request.getZoneCode(), terminal)
+////        		.findByZoneCodeAndTerminal_TerminalId(dto.getZoneCode(), terminal.getTerminalId())
+////                .orElse(MasterZone.builder().terminal(terminal).build());
+////
+////        zone.setZoneCode(dto.getZoneCode());
+////        zone.setZoneName(dto.getZoneName());
+////        zone.setStatus(CommonStatus.valueOf(dto.getStatus()));
+////
+////        zone = zoneRepository.save(zone);
+////        log.info("Zone upserted: {} under terminal: {}", zone.getZoneCode(), terminal.getTerminalCode());
+////
+////        if (!CollectionUtils.isEmpty(dto.getGates())) {
+////        	upsertGate(dto.getGates(), zone);
+////        }
+////    }
+//
+//    @Transactional(readOnly = true)
+//    public ZoneResponseDTO getZoneByCode(String zoneCode, String terminalCode) {
+//        MasterZone zone = zoneRepository
+//                .findByZoneCodeAndTerminal_TerminalCode(zoneCode, terminalCode)
+//                .orElseThrow(() -> new ResourceNotFoundException(
+//                        "ZONE_NOT_FOUND",
+//                        "Zone not found with code: " + zoneCode + " under terminal: " + terminalCode));
+//
+//        MasterTerminal terminal = zone.getTerminal();
+//        MasterAirport airport = terminal.getAirport();
+//
+//        return ZoneResponseDTO.builder()
+//                .zoneId(zone.getZoneId())
+//                .zoneCode(zone.getZoneCode())
+////                .zoneName(zone.getZoneName())
+//                .status(zone.getStatus().name())
+////                .terminalId(terminal.getTerminalId())
+////                .terminalCode(terminal.getTerminalCode())
+////                .airportId(airport.getAirportId())
+////                .airportCode(airport.getAirportCode())
+//                .build();
+//    }
+//    
+//    @Transactional
+//    public void deleteByCode(String zoneCode, String terminalCode) {
+//    	MasterZone zone = zoneRepository
+//                .findByZoneCodeAndTerminal_TerminalCode(zoneCode, terminalCode)
+//                .orElseThrow(() -> new ResourceNotFoundException(
+//                        "ZONE_NOT_FOUND",
+//                        "Zone not found with code: " + zoneCode + " under terminal: " + terminalCode));
+//    	deactivateZoneAndGates(zone);
+//    	log.info("Zone soft deleted with cascade: {}", zoneCode);
+//    	
+//    }
+//    
+//    public void deactivateZoneAndGates(MasterZone zone) {
+//    	zone.setStatus(CommonStatus.INACTIVE);
+//    	zoneRepository.save(zone);
+//    	log.info("Zone deactivated: {}", zone.getZoneCode());
+//
+//    	List<MasterGate> gates = gateRepository.findByZone_ZoneId(zone.getZoneId());
+//    	for(MasterGate gate: gates) {
+//    		gate.setStatus(CommonStatus.INACTIVE);
+//    		gateRepository.save(gate);
+//    		log.info("Gate deactivated: {} under zone: {}", gate.getGateCode(), zone.getZoneCode());
+//    	}
+//    }
+//    
+//    public void deactivateUnderTerminal(MasterTerminal terminal) {
+//        List<MasterZone> zones = zoneRepository.findByTerminal_TerminalId(terminal.getTerminalId());
+//
+//        for (MasterZone zone : zones) {
+//            deactivateZoneAndGates(zone);
+//        }
+//    }
+//}

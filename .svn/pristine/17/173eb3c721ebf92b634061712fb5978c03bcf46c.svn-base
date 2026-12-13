@@ -1,0 +1,9 @@
+package com.dgca.bcas.repository;
+
+import org.springframework.data.jpa.repository.JpaRepository;
+
+import com.dgca.bcas.entity.sync.SyncAccessPayloadStore;
+
+
+public interface SyncAccessPayloadStoreRepository extends JpaRepository<SyncAccessPayloadStore, Long> {
+}

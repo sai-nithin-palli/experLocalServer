@@ -1,0 +1,35 @@
+//package com.dgca.bcas.repository;
+//
+//import java.util.List;
+//import java.util.Optional;
+//import java.util.UUID;
+//
+//import org.springframework.data.jpa.repository.JpaRepository;
+//import org.springframework.data.jpa.repository.Modifying;
+//import org.springframework.data.jpa.repository.Query;
+//import org.springframework.data.repository.query.Param;
+//
+//import com.dgca.bcas.entity.master.MasterAirport;
+//import com.dgca.bcas.entity.master.MasterTerminal;
+//import com.dgca.bcas.enums.CommonStatus;
+//
+//public interface MasterTerminalRepository extends JpaRepository<MasterTerminal, UUID> {
+//	
+//
+//    List<MasterTerminal> findAll();
+//    
+//	List<MasterTerminal> findByAirport(MasterAirport airport);
+//
+//
+////    @Modifying
+////    @Query("UPDATE MasterTerminal t SET t.status = :status")
+////    void deactivateAll(@Param("status") CommonStatus status);
+//    
+//    Optional<MasterTerminal> findByTerminalCode(String terminalCode);
+//    
+//    List<MasterTerminal> findByAirport_AirportId(UUID airportId);
+//    
+//    @Modifying
+//    @Query("UPDATE MasterTerminal t SET t.status = :status WHERE t.airport.airportId = :airportId")
+//    void updateStatusByAirportId(@Param("airportId") UUID airportId, @Param("status") CommonStatus status);
+//}

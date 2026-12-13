@@ -1,0 +1,132 @@
+package com.dgca.bcas.security;
+
+import java.security.KeyFactory;
+import java.security.PrivateKey;
+import java.security.PublicKey;
+import java.security.spec.PKCS8EncodedKeySpec;
+import java.security.spec.X509EncodedKeySpec;
+import java.util.Base64;
+import java.util.concurrent.ConcurrentHashMap;
+
+import org.springframework.stereotype.Service;
+
+import com.dgca.bcas.constants.ErrorCodes;
+import com.dgca.bcas.entity.master.KeyManagement;
+import com.dgca.bcas.enums.KeySource;
+import com.dgca.bcas.exception.ResourceNotFoundException;
+import com.dgca.bcas.repository.KeyManagementRepository;
+
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+
+@Slf4j
+@Service
+@RequiredArgsConstructor
+public class KeyManagementService {
+
+    private static final String NA_VENDOR_CODE = "NA";
+    private static final String KEY_ALGORITHM = "RSA";
+
+    private final KeyManagementRepository keyManagementRepository;
+    private final KeyCipherService keyCipherService;
+
+    // A given source+vendorCode+version's key never changes - cache forever, no eviction.
+    private final ConcurrentHashMap<String, PublicKey> publicKeyCache = new ConcurrentHashMap<>();
+
+    private volatile OwnKeyDetails ownKeyDetails;
+
+    public PublicKey getVerificationPublicKey(KeySource source, String vendorCode, String keyVersion) {
+
+        String resolvedVendorCode = (source == KeySource.VENDOR) ? vendorCode : NA_VENDOR_CODE;
+        String cacheKey = source.name() + ":" + resolvedVendorCode + ":" + keyVersion;
+
+        PublicKey cached = publicKeyCache.get(cacheKey);
+        if (cached != null) {
+            return cached;
+        }
+
+        KeyManagement row = keyManagementRepository
+                .findBySourceAndVendorCodeAndKeyVersion(source, resolvedVendorCode, keyVersion)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        ErrorCodes.RESOURCE_NOT_FOUND,
+                        "No public key found for source=" + source
+                                + ", vendorCode=" + resolvedVendorCode
+                                + ", keyVersion=" + keyVersion));
+
+        String decryptedValue = keyCipherService.decrypt(row.getKeyValue());//nithin class to call
+        PublicKey publicKey = decodePublicKey(decryptedValue); 
+
+        log.info("===== VERIFICATION PUBLIC KEY =====");
+        log.info("Public Key(Base64)={}",
+                Base64.getEncoder().encodeToString(publicKey.getEncoded()));
+
+        log.info("Key Version={}", row.getKeyVersion());
+        log.info("Source={}", row.getSource());
+        
+        publicKeyCache.putIfAbsent(cacheKey, publicKey);
+        return publicKeyCache.get(cacheKey);
+    }
+
+    public synchronized OwnKeyDetails getOwnPrivateKey() {
+
+        if (ownKeyDetails != null) {
+            return ownKeyDetails;
+        }
+
+//        KeyManagement row = keyManagementRepository
+//                .findFirstBySourceAndVendorCodeOrderByKeyVersionDesc(KeySource.LOCAL_SERVER, NA_VENDOR_CODE)
+//                .orElseThrow(() -> new ResourceNotFoundException(
+//                        ErrorCodes.RESOURCE_NOT_FOUND, "No LOCAL_SERVER private key configured"));
+        KeyManagement row = keyManagementRepository
+                .findFirstBySourceAndVendorCodeOrderByKeyIdDesc(KeySource.LOCAL_SERVER, NA_VENDOR_CODE)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        ErrorCodes.RESOURCE_NOT_FOUND, "No LOCAL_SERVER private key configured"));
+
+        String decryptedValue = keyCipherService.decrypt(row.getKeyValue());
+//        -------------------------- --------------------------
+        log.info("Encrypted starts with: {}",
+                row.getKeyValue().substring(0, 20));
+
+        log.info("Decrypted starts with: {}",
+                decryptedValue.substring(0, 30));
+        log.info("Encrypted length = {}", row.getKeyValue().length());
+        log.info("Decrypted length = {}", decryptedValue.length());
+        log.info("Encrypted == Decrypted : {}",
+                row.getKeyValue().equals(decryptedValue));
+//      -------------------------- --------------------------
+
+        PrivateKey privateKey = decodePrivateKey(decryptedValue);
+
+        log.info("===== LOCAL SERVER PRIVATE KEY =====");
+        log.info("Private Key(Base64)={}",
+                Base64.getEncoder().encodeToString(privateKey.getEncoded()));
+
+        log.info("Key Version={}", row.getKeyVersion());
+        log.info("Source={}", row.getSource());
+        
+        ownKeyDetails = new OwnKeyDetails(privateKey, row.getKeyVersion());
+        return ownKeyDetails;
+    }
+
+    private PublicKey decodePublicKey(String base64Value) {
+        try {
+            byte[] decoded = Base64.getDecoder().decode(base64Value);
+            X509EncodedKeySpec spec = new X509EncodedKeySpec(decoded);
+            KeyFactory keyFactory = KeyFactory.getInstance(KEY_ALGORITHM);
+            return keyFactory.generatePublic(spec);
+        } catch (Exception ex) {
+            throw new RuntimeException("Failed to decode public key", ex);
+        }
+    }
+
+    private PrivateKey decodePrivateKey(String base64Value) {
+        try {
+            byte[] decoded = Base64.getDecoder().decode(base64Value);
+            PKCS8EncodedKeySpec spec = new PKCS8EncodedKeySpec(decoded);
+            KeyFactory keyFactory = KeyFactory.getInstance(KEY_ALGORITHM);
+            return keyFactory.generatePrivate(spec);
+        } catch (Exception ex) {
+            throw new RuntimeException("Failed to decode private key", ex);
+        }
+    }
+}

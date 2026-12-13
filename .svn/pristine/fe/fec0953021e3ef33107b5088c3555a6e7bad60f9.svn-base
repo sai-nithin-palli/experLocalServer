@@ -1,0 +1,96 @@
+//package com.dgca.bcas.entity.access;
+//
+//import java.math.BigDecimal;
+//import java.time.LocalDateTime;
+//import java.util.UUID;
+//
+//import com.dgca.bcas.audit.BaseEntity;
+//import com.dgca.bcas.converter.AccessDecisionConverter;
+//import com.dgca.bcas.converter.EventTypeConverter;
+//import com.dgca.bcas.converter.PunchTypeConverter;
+//import com.dgca.bcas.enums.AccessDecision;
+//import com.dgca.bcas.enums.EventType;
+//import com.dgca.bcas.enums.PunchType;
+//
+//import jakarta.persistence.Column;
+//import jakarta.persistence.Convert;
+//import jakarta.persistence.Entity;
+//import jakarta.persistence.GeneratedValue;
+//import jakarta.persistence.GenerationType;
+//import jakarta.persistence.Id;
+//import jakarta.persistence.Table;
+//import lombok.AllArgsConstructor;
+//import lombok.Builder;
+//import lombok.Data;
+//import lombok.EqualsAndHashCode;
+//import lombok.NoArgsConstructor;
+//import lombok.experimental.SuperBuilder;
+//
+//@Entity
+//@Table(name = "access_log")
+//@Data
+//@SuperBuilder
+//@NoArgsConstructor
+//@AllArgsConstructor
+//@EqualsAndHashCode(callSuper = false)
+//public class AccessLog extends BaseEntity
+//{
+//    @Id
+//    @GeneratedValue(strategy = GenerationType.UUID)
+//    @Column(name = "access_id", nullable = false)
+//    private UUID accessId;
+//
+//    @Column(name = "txn_Id", length = 50)
+//    private String txnId; 
+//    
+////    @ManyToOne(fetch = FetchType.LAZY)
+////    @JoinColumn(name = "device_id")
+////    private DeviceMaster device; 
+//    
+//    @Column(name = "device_id", length = 100)
+//    private String deviceId;
+//    
+//    @Column(name = "device_serial_no", length = 100)
+//    private String deviceSerialNo;
+//    
+//    @Column(name = "aep_number", length = 50)
+//    private String aepNumber;               
+//
+//    @Column(name = "terminal_code", length = 50)
+//    private String terminalCode;
+//
+//    @Column(name = "zone", length = 50)
+//    private String zone;                
+//
+//    @Column(name = "door_id", length = 50)
+//    private String doorId;
+//
+//    @Column(name = "event_time")
+//    private LocalDateTime eventTime;
+//
+//    @Convert(converter = EventTypeConverter.class)
+//    @Column(name = "event_type", columnDefinition = "INTEGER")
+//    private EventType eventType;
+//
+//    @Convert(converter = PunchTypeConverter.class)
+//    @Column(name = "punch_type", length = 50)
+//    private PunchType punchType;
+//
+////    @Convert(converter = AuthModeConverter.class)
+////    @Column(name = "auth_mode", columnDefinition = "INTEGER")
+////    private AuthMode authMode;
+//
+//    @Convert(converter = AccessDecisionConverter.class)
+//    @Column(name = "decision", columnDefinition = "INTEGER")
+//    private AccessDecision decision;
+//
+//    @Column(name = "deny_reason", length = 100)
+//    private String denyReason;
+//
+//    @Column(name = "match_score", precision = 5, scale = 2)
+//    private BigDecimal matchScore;
+//    
+//    @Column(name = "is_synced")
+//    @Builder.Default
+//    private Boolean isSynced = false;
+//}

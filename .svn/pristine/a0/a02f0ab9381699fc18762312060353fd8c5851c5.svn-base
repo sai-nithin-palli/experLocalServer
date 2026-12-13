@@ -1,0 +1,39 @@
+//package com.dgca.bcas.repository;
+//
+//import java.time.LocalDateTime;
+//import java.util.List;
+//import java.util.Set;
+//import java.util.UUID;
+//
+//import org.springframework.data.domain.Pageable;
+//import org.springframework.data.jpa.repository.JpaRepository;
+//import org.springframework.data.jpa.repository.Modifying;
+//import org.springframework.data.jpa.repository.Query;
+//import org.springframework.data.repository.query.Param;
+//
+//import com.dgca.bcas.entity.access.AccessLog;
+//
+//public interface AccessLogRepository extends JpaRepository<AccessLog, UUID> {
+//	
+//	boolean existsByTxnId(String txnId);
+//	
+//    @Query("SELECT a FROM AccessLog a WHERE a.isSynced = :unsyncedLogStatus AND a.eventTime <= :cutoff ORDER BY a.eventTime ASC")
+//    List<AccessLog> findUnsyncedLogsBeforeCutoff(@Param("unsyncedLogStatus") Boolean unsyncedLogStatus, @Param("cutoff") LocalDateTime cutoff, Pageable pageable);
+//
+//    @Query("SELECT a FROM AccessLog a WHERE a.isSynced = :unsyncedLogStatus AND a.eventTime <= :cutoff AND a.txnId NOT IN :excludeTxnIds ORDER BY a.eventTime ASC")
+//    List<AccessLog> findUnsyncedLogsBeforeCutoffExcluding(@Param("unsyncedLogStatus") Boolean unsyncedLogStatus, @Param("cutoff") LocalDateTime cutoff,  @Param("excludeTxnIds") Set<String> excludeTxnIds,Pageable pageable);
+//    
+//    // Used when there are NO failures � mark everything sent as synced
+//    @Modifying(clearAutomatically = true, flushAutomatically = true)
+//    @Query("UPDATE AccessLog a SET a.isSynced = true WHERE a.txnId IN :sentTxnIds")
+//    void markAllAsSynced(@Param("sentTxnIds") List<String> sentTxnIds);
+//
+//    // Used when there ARE failures � exclude failed ones
+//    @Modifying(clearAutomatically = true, flushAutomatically = true)
+//    @Query("UPDATE AccessLog a SET a.isSynced = true WHERE a.isSynced = false AND a.txnId IN :sentTxnIds AND a.txnId NOT IN :failedTxnIds")
+//    void markSuccessfulAsSynced(
+//            @Param("sentTxnIds") List<String> sentTxnIds,
+//            @Param("failedTxnIds") List<String> failedTxnIds
+//    );
+//
+//}

@@ -1,0 +1,1302 @@
+BCAS LOCAL SERVER - END-TO-END API REQUESTS (Bruno source file)
+=================================================================
+
+INSTRUCTIONS FOR THE COLLECTION GENERATOR (Copilot):
+- Every block between two lines containing only "---" is ONE HTTP request.
+- Create a Bruno collection named "BCAS-LocalServer-E2E". Put each request in the sub-folder named in "Folder:".
+- Request name = "Name:". Set Bruno seq numbers in the order the blocks appear (A01 first).
+- Method and URL exactly as given. Add EVERY header listed under "Headers:" exactly as written.
+- Body mode = JSON. Copy the body under "Body:" exactly. NEVER shorten, re-wrap, re-encode or reformat any
+  string value: X-Signature is an RSA signature over these exact values, one changed character = HTTP 401.
+  (Indentation / key order may change - the server canonicalises the JSON before verifying.)
+- Add an assertion  res.status eq <Expected-Status>  to every request.
+- Put "Signed-With", "Expected-Response" and "Notes" into the request docs section.
+- The host/port in the URL may be changed (it is not signed). Nothing else may be changed.
+
+TEST IDENTITIES: vendorCode/vendorId = VEN01, all key versions start at v1. Fresh key material, generated for testing only.
+Server prerequisites (see the test guide): device.*.url pointing to port 8083, key.destination.validation.enabled=true,
+mock.enabled=true, an EMPTY database and keystore. Run the blocks in order.
+
+---
+ID: A01
+Folder: A - Initial key setup (addKey)
+Name: A01 addKey - VENDOR Ven_Public v1
+Method: POST
+URL: http://localhost:8083/BCAS/addKey
+Signed-With: none (addKey is not signature-protected)
+Headers:
+Content-Type: application/json
+Body:
+{
+  "source" : "VENDOR",
+  "vendorCode" : "VEN01",
+  "keyVersion" : "v1",
+  "algorithm" : "RSA",
+  "keyType" : "Ven_Public",
+  "keyValue" : "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAofR7JTnj2mbH2/kTv7/ulCHx05b/dalXr/QLWLz1ar49Qd+ZwTqebtJTS2ptHsBuxtu9LKsYarngangvSheigsh1RelKBMe+mQtyGsZVlv4erj61ka1MgTwkMiMrEeKQ9D8KwWPKouHSg8nN7PS4HKUqpbSCmsiz/vxWXlYOR2hNQtAr4Zu/4haapoxkHItxvThlnG9gYa7Ap5cfxnqDKI5AzKuJPpQLluEsmpS60Z4MxvpxIcDJ+EiGjuPY8G230Cl5mzgb7Px3naOYQ+mNeV0wXbkCByyk5K+Zoag72PIjqO7jxzS13pL5xgJPA/ACzVOiaA/BZwyqaZNYj4bXdwIDAQAB"
+}
+Expected-Status: 200
+Expected-Response: {"status":"SUCCESS","errorCode":"BCAS0001","errorMessage":""}
+Notes: Vendor VEN01 signing PUBLIC key v1 (verifies X-Signature on vendor requests).
+Notes: Add vendor keys FIRST: when Loc_Public is added later, key_sync_outbox fans out to every vendorCode already in key_management.
+
+---
+ID: A02
+Folder: A - Initial key setup (addKey)
+Name: A02 addKey - VENDOR SECRET v1
+Method: POST
+URL: http://localhost:8083/BCAS/addKey
+Signed-With: none (addKey is not signature-protected)
+Headers:
+Content-Type: application/json
+Body:
+{
+  "source" : "VENDOR",
+  "vendorCode" : "VEN01",
+  "keyVersion" : "v1",
+  "algorithm" : "AES",
+  "keyType" : "SECRET",
+  "keyValue" : "rhMAHti/FbmY5SGELdxGudW5qWT4vATndTPQ01Bb9qc="
+}
+Expected-Status: 200
+Expected-Response: {"status":"SUCCESS","errorCode":"BCAS0001","errorMessage":""}
+Notes: Vendor VEN01 SECRET v1 = payload/transport encryption key used with X-Secret-Key-Version: v1 on vendor requests.
+
+---
+ID: A03
+Folder: A - Initial key setup (addKey)
+Name: A03 addKey - CENTRAL Cen_Public v1
+Method: POST
+URL: http://localhost:8083/BCAS/addKey
+Signed-With: none (addKey is not signature-protected)
+Headers:
+Content-Type: application/json
+Body:
+{
+  "source" : "CENTRAL",
+  "keyVersion" : "v1",
+  "algorithm" : "RSA",
+  "keyType" : "Cen_Public",
+  "keyValue" : "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAlyeoRQIN/6uhSaEnTrsdvwqVpLqRfgZafnEpmpjoezTv5dIiQPgEUlBpnU/wkpLpq/2L4UofRJzpzUiXoFYjkQiSbbRNVgIzPaz7gyyff98AAxrclpqQwX0xj/Q4Az1VUttmTbWcfi0pv0k9DxucXGRkEjGlvkYGqNPb2EPPfcvREFZ7gMQSaM7E8OW3oC2gbzlvklXzon2A3cYAnVJ1HwLkj11eErWIt3mDUKYxvEQTgtIJ9cBs+Z6yOttABHk8B28Bej4UauGArbQAfzPTuYASAHLIiHNLUrGccAeuz3u98PAF3bMztrL7PURS/Oo0v3EXTMiFTgykCWtB4O/HDwIDAQAB"
+}
+Expected-Status: 200
+Expected-Response: {"status":"SUCCESS","errorCode":"BCAS0001","errorMessage":""}
+Notes: Central signing PUBLIC key v1 (verifies X-Signature on central requests).
+
+---
+ID: A04
+Folder: A - Initial key setup (addKey)
+Name: A04 addKey - CENTRAL SECRET v1
+Method: POST
+URL: http://localhost:8083/BCAS/addKey
+Signed-With: none (addKey is not signature-protected)
+Headers:
+Content-Type: application/json
+Body:
+{
+  "source" : "CENTRAL",
+  "keyVersion" : "v1",
+  "algorithm" : "AES",
+  "keyType" : "SECRET",
+  "keyValue" : "8r4PKo1Pyw9DlBZzXLizHCVVfIo9Q10//kuVmYMI2+M="
+}
+Expected-Status: 200
+Expected-Response: {"status":"SUCCESS","errorCode":"BCAS0001","errorMessage":""}
+Notes: Central SECRET v1 = payload/transport encryption key used with X-Secret-Key-Version: v1 on central requests.
+
+---
+ID: A05
+Folder: A - Initial key setup (addKey)
+Name: A05 addKey - CENTRAL KEK v1
+Method: POST
+URL: http://localhost:8083/BCAS/addKey
+Signed-With: none (addKey is not signature-protected)
+Headers:
+Content-Type: application/json
+Body:
+{
+  "source" : "CENTRAL",
+  "keyVersion" : "v1",
+  "algorithm" : "AES",
+  "keyType" : "KEK",
+  "keyValue" : "cV9oYHP/bs2w63/u1/FtQCC43pzP7JbX6pl+iApR7zw="
+}
+Expected-Status: 200
+Expected-Response: {"status":"SUCCESS","errorCode":"BCAS0001","errorMessage":""}
+Notes: Central KEK v1 (key-encryption key). Stored only - no outbox row is created by addKey.
+
+---
+ID: A06
+Folder: A - Initial key setup (addKey)
+Name: A06 addKey - LOCAL_SERVER Loc_Private v1
+Method: POST
+URL: http://localhost:8083/BCAS/addKey
+Signed-With: none (addKey is not signature-protected)
+Headers:
+Content-Type: application/json
+Body:
+{
+  "source" : "LOCAL_SERVER",
+  "keyVersion" : "v1",
+  "algorithm" : "RSA",
+  "keyType" : "Loc_Private",
+  "keyValue" : "MIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQDQy3RhFw5Mvns4bOMCLguYh0dySSSIDhxEk0myx/mCJaYbfvs4PsZuy98y/CuHhXyZXbI0iw4oubKZbh6Az8ImHaLHD/vYnSlbILFoto/YnsGMiv3w+ghuRu+5kH8xrBe2VYslFSsLpIwrQATb/tcByhUueVYCpBVxWa7VPHiKSQ0Z7ObntV8mLLpQBAGHTFr1Bty42AZrZhpp99qdZio3VjKjMpJ92c4NF7gFaDsEaGi7qV/v5VXSc3YEzCzLU0J0gzmd9ojt8K4iEZOkBEZ/8z8dMPcr3oAHy2D8i4mMDTNgTGLbvo3kkDBtyblXeFXNFkGRTWZo51K+kXv+u42DAgMBAAECggEADk1v8bpCSZtSVhyoKXBdbS7ctyVWG8qZQOqBkpexOnf5J3DTPtiWzJf2XtTR57m+PcRvayFlY5ovQLEmF/b89F7bIipKbndH+HNf9u2eiYOvSKdsWsZkSNpe6VK1HwI/XS2bipUNh4G98+gYQFIPvCvxt7PD4qPTyWZ2NZD4kg+FwnsXApknZE6kfERN0MupexsFo5oTkeo0sVj6lRKgTPBAL8GfYx01+kT85hkE4F4PX4Ji4Nnq6fjmQeFpmdK1yOvojP2wAoBUnm7f++p/Q46HDfvlupbXRuG2ZB8VUxHXr+Tnfpm8BdvHsG+H9QeUu66xZwSb6B7IWsO79UZo8QKBgQD/M2xyZbIYiYpQ/SoA9a90+wBN1C4G0SB59Z6sgmcOqv1wHnIhAhC3ooYN0rSVNgwHaXYQ25PNOFziIfQvXXtUft9pWN4s9UpperGY4y0ubF4LvFHVk1Pi3RFGDhA8bhQns3xJwC0ELzxRF1GrR6T4PnCWy7FMv0XXHlCqSJn6swKBgQDRctSbTWMPdzf8r46PUXYsozYdMkpkjyuygtcDqjaH/mMV5jwMDU/k1x9t89e3lkxKjwT0VBbVp2n/QjaSYuq9z9yPaQkWi2wouaynVSrr0oqKy9i4kDBoqcW9YBH2hzDKHKZYa/RKpTTmUocEwICejklRGayy23KvMjyL+FDJ8QKBgEW51R2Eb56IpcPvB7Tva5r4oWKiYFj4dnkcBNh5YJL/YPNrPh+Kouqpexr3wOMruymjRODiPYXKqoYWZNM0JWg2qe/smfeKpWQgY7m0CDow3ZkzQOCrujW31OphGUqJgPQ/8+tqmGIWTdKSHnw/vPEejkCFMtIXSIu3+q4r2/ZFAoGAJ528sRNWJVq7cEQUhu81lwPX/HXCtHqQHVe6K6tKXTa0rzO5L95kujgmbbmtl8AJ9iBPI5e0Kf1cgzeW8uFa3UQvx8BqQ6Vjc+CK06u8TpaoNdCQ0XgUb/eMu2EshKDVjaUVoavprSTKeLYra66tpU/sdjaQ/9OaQaES6raxMUECgYEA6Kyea7XDh8pVJkbTz5eUtvgxMogMT4s6WlQen/yeNqt8eRxXs0q+nFq/LN7tKDY/RIqf4qvA4gxqiK69bqE6EPH11nHXiOAGElLkdm0VPHqBCckd28p4tegxPmbAEnPCLow2MT46ZPPiwZXIdJGKJfbz3S4DIbDJ/2Y3Tbuw+CY="
+}
+Expected-Status: 200
+Expected-Response: {"status":"SUCCESS","errorCode":"BCAS0001","errorMessage":""}
+Notes: Local server signing PRIVATE key v1 (PKCS8 Base64). Signs every outbound call to Central / Vendor.
+
+---
+ID: A07
+Folder: A - Initial key setup (addKey)
+Name: A07 addKey - LOCAL_SERVER Loc_Public v1
+Method: POST
+URL: http://localhost:8083/BCAS/addKey
+Signed-With: none (addKey is not signature-protected)
+Headers:
+Content-Type: application/json
+Body:
+{
+  "source" : "LOCAL_SERVER",
+  "keyVersion" : "v1",
+  "algorithm" : "RSA",
+  "keyType" : "Loc_Public",
+  "keyValue" : "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA0Mt0YRcOTL57OGzjAi4LmIdHckkkiA4cRJNJssf5giWmG377OD7GbsvfMvwrh4V8mV2yNIsOKLmymW4egM/CJh2ixw/72J0pWyCxaLaP2J7BjIr98PoIbkbvuZB/MawXtlWLJRUrC6SMK0AE2/7XAcoVLnlWAqQVcVmu1Tx4ikkNGezm57VfJiy6UAQBh0xa9QbcuNgGa2YaaffanWYqN1YyozKSfdnODRe4BWg7BGhou6lf7+VV0nN2BMwsy1NCdIM5nfaI7fCuIhGTpARGf/M/HTD3K96AB8tg/IuJjA0zYExi276N5JAwbcm5V3hVzRZBkU1maOdSvpF7/ruNgwIDAQAB"
+}
+Expected-Status: 200
+Expected-Response: {"status":"SUCCESS","errorCode":"BCAS0001","errorMessage":""}
+Notes: Local server PUBLIC key v1. addKey creates 2 key_sync_outbox rows (READY): destination CENTRAL and VENDOR/VEN01.
+Notes: KeySyncScheduler (every 60s) pushes it to mock-central/set-encryption-key and mock-device/setEncryptionKey -> rows become SYNCED.
+
+---
+ID: A08
+Folder: A - Initial key setup (addKey)
+Name: A08 addKey - DUPLICATE Cen_Public v1 (negative)
+Method: POST
+URL: http://localhost:8083/BCAS/addKey
+Signed-With: none (addKey is not signature-protected)
+Headers:
+Content-Type: application/json
+Body:
+{
+  "source" : "CENTRAL",
+  "keyVersion" : "v1",
+  "algorithm" : "RSA",
+  "keyType" : "Cen_Public",
+  "keyValue" : "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAlyeoRQIN/6uhSaEnTrsdvwqVpLqRfgZafnEpmpjoezTv5dIiQPgEUlBpnU/wkpLpq/2L4UofRJzpzUiXoFYjkQiSbbRNVgIzPaz7gyyff98AAxrclpqQwX0xj/Q4Az1VUttmTbWcfi0pv0k9DxucXGRkEjGlvkYGqNPb2EPPfcvREFZ7gMQSaM7E8OW3oC2gbzlvklXzon2A3cYAnVJ1HwLkj11eErWIt3mDUKYxvEQTgtIJ9cBs+Z6yOttABHk8B28Bej4UauGArbQAfzPTuYASAHLIiHNLUrGccAeuz3u98PAF3bMztrL7PURS/Oo0v3EXTMiFTgykCWtB4O/HDwIDAQAB"
+}
+Expected-Status: 400
+Expected-Response: {"status":"FAILURE","errorCode":"BCAS0119","errorMessage":"Key already exists for this source, vendorCode, keyVersion and keyType"}
+Notes: Same body as A03. Unique (source, vendor_code, key_version, key_type) is enforced -> no new row.
+
+---
+ID: B01
+Folder: B - Vendor to Local (positive)
+Name: B01 syncDeviceHeartBeat
+Method: POST
+URL: http://localhost:8083/BCAS/syncDeviceHeartBeat
+Signed-With: VENDOR VEN01 private key v1; payload encrypted with secret v1
+Headers:
+Content-Type: application/json
+X-Signature: PksJV0RPOZKl9kkbXYN5yCElyE9pEqFxw9VhKCUeH9UFXGIh1jJV6TzfCe3YR4TlIzkzob32RCMkBUsEuxBGcdt/OcNkcJop+6188HYhqTY3BqkV7vdvsHnVmpnPEML7FuPOYf5yMDG9ivX1kavE5nRwgXF8PpvD/unF/DaBeKS/rbqktTOLXgdkVw2ZLjaNI45Yk13bhKYRoKnMbX11HtED3iKMlq1V0+QajG3/6PMJseOldO7ms+BDw0VWIpXxqrmX/9wVgtmfgkkw98RZUIvDltkcOeqjhU1K95HPSYfS8YvVqyx3BHl7OpwaO64SCosPFlhAz8CUMP5naqeeQg==
+X-Key-Version: v1
+X-Signing-Algorithm: SHA256withRSA
+X-Vendor-Code: VEN01
+X-Secret-Key-Version: v1
+Body:
+{
+  "vendorId" : "VEN01",
+  "requestIdentifire" : "bcasterminal",
+  "serviceName" : "syncDeviceHeartBeat",
+  "heartBeatDetails" : "MxxORgzzPjCCbqssIe+5t+JGjHsbjiZKUUG7WLmo7Ya5Qp8NI+n1GjGP59A9uviLPyPzYn2cyg2Jy7xJj9eTOBM4ZksFIfGBlA12P/UXpiut7LxeFhXBcZYwZfYh9jXAWLwUnmQfNZGgOOx2SyjEj5l3Qf3yiPPlBzXUvR16FTwRM5xWmo1OU+sE43jPVEt6V4vKP8HoH8T9lHyeCr5s9kyPOQmIp4NDEZlXkZrufXSx5bTWQm4RxwymXaRf7wbkOeoPfG9bmM/bGq/oYdirj6Qx9FiIcP4ndbFdiduHnO6qEP+fLJUFZxhff5zjEde06rkEJxUyRmUiUq04jkoXfT638/k6VKuPlwrgiV+ORTIl1I4slCIIkQq5yBXQ7GU4Xhs5ET+5PqMhXKHxrMnveMC/eQe5OMMer/Lj6vOT6/SQ+SxLh1MQKbcWFw6ntSrKPfax1VEhK6jK7mssdBlLcZHiRsS+BV6w2IuErs48vEuVzi3sfSkXHuUYMG0NrM0izevlplV6fvix6pTrZZOIy3nttwu2uClIgxk+KtFh9gIXzLK5Ez7lJ+brqeEJXBM="
+}
+Expected-Status: 200
+Expected-Response: {"status":"SUCCESS","errorCode":"","errorMessage":""}
+Notes: Saved into sync_heartbeat_inbox_device (processing_status=1 RECEIVED).
+Notes: DeviceHeartBeatSyncScheduler (30s) -> POST mock-central/device-heartbeat -> inbox status 3 PROCESSED, sync_heartbeat_outbox_central status 1 SYNCED.
+
+---
+ID: B02
+Folder: B - Vendor to Local (positive)
+Name: B02 syncDeviceAccessLogs
+Method: POST
+URL: http://localhost:8083/BCAS/syncDeviceAccessLogs
+Signed-With: VENDOR VEN01 private key v1; payload encrypted with secret v1
+Headers:
+Content-Type: application/json
+X-Signature: Yly/HgdhQuVHVSxCdl171q3/1dVVfsdubaS63G118vZCZG+YuYmJXr9DnkM205dELbOgnlc7yWzWsZzjDx4UKhWw+eu8FUmPmFA1zmeYHwMvlAd90DFOvDkezomNKlCSeLG8z+XUwyVWh1mXQ73B/r+e485FbFGG62XZmQTgO4EtNPRmvOVBmr6mGeWNxUYczw5/LAcufc9E3ckE+nzlgFG9oYfe6TJcb/dfsiy9mRGeuhQtE8qAa7pZN+htl4QgHKkmd+x9VRySn84JR0QOvbeT2dMCFMSVrV1qMKdwfbwmX1CDUT1W5/cp/3e4eFC6Hwri9I+hN5lFjXl4UL8q2g==
+X-Key-Version: v1
+X-Signing-Algorithm: SHA256withRSA
+X-Vendor-Code: VEN01
+X-Secret-Key-Version: v1
+Body:
+{
+  "vendorId" : "VEN01",
+  "requestId" : "AL-REQ-0001",
+  "requestIdentifire" : "bcasterminal",
+  "serviceName" : "syncDeviceAccessLogs",
+  "logs" : "Kfu0Q9R5wKO7vsNzt+dJjsEBgfPJkQXuilLVzBLdiau4oEmkA+kOBMTPX8yty40xcSNDWUwJmhz4wT5lCxYuoEOIH46WzfZoqf2XlaGGgnRbKPtLEIL+hjceRDtngH8PNtKzVwanmh915DDRi3SmFI1wC3xAF4sMIYyf7en7pXUk9c0bpfUdZTrhPGVFATo9S8JoNs7qYuDIp1adFgDsBIxr9mJ3QbgBXi+qMYiQ7vkLbzbiJHcaV8q8OD0QKmcliMW6/DcMxkzTJ0TM8p6OxHzb75dxhCRwjZifRcRUkLFIQ2NDZMVKQIfMIcNKNk288uqPLT9N2i6yF61c0MZ2EdBc8lKr5nkPEaQcbZ9fvOgBLg0NvNsR9+L22JjdqbJnarQO5eJfcHxhK2W2ZwSG5rPkffO8GLXxreUYQaQFCpCsGc8VxwuYPxuWuBEYPoOqnI/pCwTrUKuCMYBIzNfKCQyfQN1nTr6KzxR4K/IlUJTXkjbLyOx2aDDBkgzAlf4yInSiU27nmx6JaI4GNwxIen1ctLbc4yGgQxnJnmY/51a0xoFHatrfn8s+VzGlKngb9UwKV3E3G09SgNfGIHmbAlIN6w8E7oufy8kD1l0+aOzAdWx2W6I6n0JeonVmrTnvcuUEW+jqwr5Y1nhkYh7krGkwpW+Rf0ETSx5wdp3v5fb2BIhbcFu+K6pdsoXujpYSilovppgyfdMelh9FPhJUsoo1d+jccP2kd6OschJbmBPIUygINBSfFgI/74fbhWQBlJDiiWIEb9oqn53swMuY7g=="
+}
+Expected-Status: 200
+Expected-Response: {"requestId":"AL-REQ-0001","status":"SUCCESS","errorCode":"","errorMessage":""}
+Notes: Saved into sync_access_inbox_device + sync_access_payload_store (encryption_key_id -> VENDOR SECRET v1).
+Notes: AccessLogSyncScheduler (30s) -> POST mock-central/access-logs -> inbox PROCESSED(3), sync_access_outbox_central SYNCED(1).
+
+---
+ID: B03
+Folder: B - Vendor to Local (positive)
+Name: B03 syncDeviceAlerts
+Method: POST
+URL: http://localhost:8083/BCAS/syncDeviceAlerts
+Signed-With: VENDOR VEN01 private key v1; payload encrypted with secret v1
+Headers:
+Content-Type: application/json
+X-Signature: CpDNclhti9hQtYht+tKmPziYgjl+zIPS4oRQgdQGUo5rjLAig4KaIU3xIPlHdSFJ+Fe58aszi0O4lip84Nm2le14I2VNYG/3RYG1MnNqbCsYCWRx3y8ixN7FZjqxZp4fAIZhM30pE4VaNYSNC493yyF0idgJgV+9fEAHQ8XDP4+WTI6Rcgsvq8kNO2LTwtrucPnwtkPNaA0Bn0T1MnnJVr58gEwoaaek4ldmMv0Pn4NEVYSCWjettqxukeo3gGnQ37bPwARPXwc15tvKm1CpfB2rUJj0x5VLYF0Vaj6Xfl7lI0PvyiTHUQGO/I9ugbr87yxym1ejHwOn8IlVhIiBtw==
+X-Key-Version: v1
+X-Signing-Algorithm: SHA256withRSA
+X-Vendor-Code: VEN01
+X-Secret-Key-Version: v1
+Body:
+{
+  "vendorId" : "VEN01",
+  "requestIdentifire" : "bcasterminal",
+  "serviceName" : "syncDeviceAlerts",
+  "transactionId" : "SA-TXN-0001",
+  "eventDetails" : "Xzxyix+1PfEOzgtPN1+g6Nrv9gre09+/5OKAc3jGIt8wo707ivPBviEWvmEGjd9Cc4pZNvtTI5g4i6mWFYWOMvtXPhUV8w33Ywmf28lHAFrgvVYt4kxublYF+RshjjQWHzGxuQ2qvUfujsxK9g5FFejJrupAhp0SncI6E5Z190sezs2Vbropj0r3lYrWH6+hS9xVJZXsIt47EmVt801xzFoQ1xbj9OQAtvoFFwGI70tQfiGhBRoqTlhhaIFjO5Ix4MYL2VspFeY4ocxZljJA6+DjvlQDH33SLZmTlV62Kaga0GiaImJj3I0StKP/BBoxG9ApKEfYo0r0agN5xquiMkPIFvvj7puSExn6Hpl7QizrDlxhjvSlJWPY+YagrfzXEAnf30c7Fj4AbI5ZpIHFJYZaIN9UXJes"
+}
+Expected-Status: 200
+Expected-Response: {"transactionId":"SA-TXN-0001","status":"SUCCESS","errorCode":"","errorMessage":""}
+Notes: Saved into sync_inbox_device entity_type=DEVICE_SECURITY_ALERT_SYNC.
+Notes: SecurityAlertSyncScheduler (30s) -> POST mock-central/security-logs -> inbox PROCESSED, sync_outbox_central SYNCED.
+
+---
+ID: B04
+Folder: B - Vendor to Local (positive)
+Name: B04 updateAEPDeviceSyncStatus
+Method: POST
+URL: http://localhost:8083/BCAS/updateAEPDeviceSyncStatus
+Signed-With: VENDOR VEN01 private key v1; payload encrypted with secret v1
+Headers:
+Content-Type: application/json
+X-Signature: ir4nPl5mEqmhIdE9Bg9oxWEIYrxOBlRydIVrCJvA/N19AbDEvEdT5XypeKORUA1NMzILJImnZE5qu0yv0OGDXSghHTjj/vIzxQcPkmlWh0t9rJ7g65O8i7UZvzB5MEtVdwxLhzxFCmRXMx7MPeIbAhHy/DBvUPrKD2jOsEneWi0Ppt+ql/3JmmOcdyL+ZBwP8deYwjhIuLjh9QMX4gIbDpZhQBQkWcy2gHduOoD9qR8KtvdJjnXgmaNtRFVNxwwV53lPJZnt1z3kNyboCutBq79PCSTZHpFJf57M0ffgNuzj5zZIRHkupXSgIQ1knILuuZpcaFruQFTEI1BAViV4Xg==
+X-Key-Version: v1
+X-Signing-Algorithm: SHA256withRSA
+X-Vendor-Code: VEN01
+X-Secret-Key-Version: v1
+Body:
+{
+  "vendorId" : "VEN01",
+  "requestId" : "DS-REQ-0001",
+  "requestIdentifire" : "bcasterminal",
+  "serviceName" : "updateAEPDeviceSyncStatus",
+  "aepDeviceDetails" : "c9ISW/X8F+nFxMBrmKZcMMTqo9/sctW+YvSejqqUdRhZbSARa583lYptW5egeIZKAl1bKzGvjgExeKX5Rd5cB9m4tcN/uqSBaLhAKngD99vsKMmzeNuAseKRnJvLxTxo5lfsYsw7fNDRU4tcRk5gdn0iyksL64zAaJt3TYzVz0KM3uNG4r61jfog33ss2FIsbCr2MuXxyEI/1PYihiCoiGeCPJCXF+YWMEY/8g/cq0C43xQU0e4HxanFf7PAjS0nom/zyFKYcW9l08VXkjpptFF1RrXUphtK+WIfXMUGD6cr2TVVKPqrDP8YkEb3pTWXQ4uTRSg97+Y434rZqxb7G5iWaEeRIUOS1fNJnOloyaasfDiuayyI5R735qmyhQ=="
+}
+Expected-Status: 200
+Expected-Response: {"requestId":"DS-REQ-0001","status":"SUCCESS","errorCode":"","errorMessage":""}
+Notes: Saved into sync_inbox_device entity_type=UPDATE_AEP_DEVICE_SYNC_STATUS.
+Notes: UpdateDeviceStatusScheduler (30s) -> POST mock-central/update-device-status -> PROCESSED / SYNCED.
+
+---
+ID: B05
+Folder: B - Vendor to Local (positive)
+Name: B05 setDeviceKeySyncStatus
+Method: POST
+URL: http://localhost:8083/BCAS/setDeviceKeySyncStatus
+Signed-With: VENDOR VEN01 private key v1; payload encrypted with secret v1
+Headers:
+Content-Type: application/json
+X-Signature: ARETshLBfTNb5+lq5qlHE8IkJnP5/0P8ynIp1x6PT5q4jupIB7VPrw4E6sNnycsn0ZG+ChNNxlskwLI8d4sJ9NRSXHsVhsVgbJcLhbF23qBFgZ2U5R9SJu3HJSujR5GwT70vRJWUlbtQGv0gPw3/ptui6zPFbo+J9QHjnhSwTjljEAqakzpEK6GpcjmThTpsQ3erYoQVOVRhCZgy8zHU1NeKNycIZKwj+xzhjXiv28rvWUmsOtPlxaRqAjg0tbrMDxmvvcpbaPRfX2U6oY+mjAUrfTv+gayFZmjP+vxAOukEYmOltfbb8DIr9EjnrRWf7leyyIHQ4cPiaWN23lClAA==
+X-Key-Version: v1
+X-Signing-Algorithm: SHA256withRSA
+X-Vendor-Code: VEN01
+X-Secret-Key-Version: v1
+Body:
+{
+  "vendorId" : "VEN01",
+  "requestId" : "DKS-REQ-0001",
+  "requestIdentifire" : "bcasterminal",
+  "serviceName" : "setDeviceKeySyncStatus",
+  "deviceKeyDetails" : "xrpZJ2HoqE42rshN75CK8IAE24Ia2Kxkqb6diFtYt+bfy+JnXUfhB2rIxAPvmJom8OWOqE6NxiOaf6f6jMN6RY0bpEH9j4Vg7H2XInjTCsoe3YANslbE/CNi5PjpzJ4DEbGISxEl38sajNb78QhzNiBAD2woflfLJjmqEMZEGb0TX1kW8FbFwtQ4O161qRDiCc9v3EwyHYRXmsKrA+lxXDu407js/uxx1KAjn3UHtfOsD6TT3z3FzHY0jDUSKJ+gaakppn50kanGW0WDbwZ3ZkIagkMJSq3VPS3DJwuA1MhcQVGFnYBvM6a2Yw41WzhR2BcIVPfT2EnXV0AMgMYxRbABud7Eb6/z0bN4uu8="
+}
+Expected-Status: 200
+Expected-Response: {"requestId":"DKS-REQ-0001","status":"SUCCESS","errorCode":"","errorMessage":""}
+Notes: Saved into sync_inbox_device entity_type=DEVICE_KEY_SYNC_STATUS.
+Notes: SetDeviceKeySyncStatusScheduler (30s) -> POST mock-central/device-key-sync -> PROCESSED / SYNCED.
+
+---
+ID: C01
+Folder: C - Central to Local (positive)
+Name: C01 setBulkAEPData
+Method: POST
+URL: http://localhost:8083/BCAS/setBulkAEPData
+Signed-With: CENTRAL private key v1; payload encrypted with Central SECRET v1
+Headers:
+Content-Type: application/json
+X-Signature: aaCDHhd9P9rUf9vPYj4cZLTKtY/fvTTceHOjSf1mEpt7bolakPC0TxzNB5GVeYCLFHUNesfLiffibsiXRIMgCCl2Clo4qx7qC/azv8aLIjNOfObvJ2I+N0LUtNRLRmIKaURbc60CXGV6fpth4Bk9uC1+giWd6m2LP0g+yFG0C9Cn1oGqmh99z66x4PaC5aB/YqFCWCs5XH19sNrRAuMfcxno64IIFnV1wYUJFcCJdGFm1v6qrlXEX1kbglGSe61qNo4j5uCvf8y3Qqwl4X02G/8zMCMVSPJiHwwaohe61R7n5r4btAcS/zXqxydWFmmkpe8XCZ55+PFoesZQPVxQ8Q==
+X-Key-Version: v1
+X-Signing-Algorithm: SHA256withRSA
+X-Secret-Key-Version: v1
+Body:
+{
+  "vendorId" : "VEN01",
+  "requestId" : "AEP-REQ-0001",
+  "recordCount" : 2,
+  "aepList" : "yXFDOgiGYI+DE5IODq8dFsZrZrqkTPcspjnsIrkF5xgPVETF5ZeSGmJq3XgS3kMHDkWWSxhK7ClBGYr11Uzr7YZIitNRCf1FsD8pIad2URWE1q+NsHDB28saCGYlP3iusdyRce1qVuVJtkZmr7nDWX4LA+ch41rySCbTQrH+p9Fh9r7FjN4QW4IRSg9LtUjk4WFzxBrvAPTTShMEcLzltSxryOWivPVUzT2Ua9m4TbH7M9QDWTecMa2XliChw+miYTLPPihMK1mYJZ59XQ0m4I9HqVA/+pw2sYnQIfkhJaxrwW0ov98oy+f45TeKhEToahX3wSZUEW7Lqai7yGFIwEbSOFKZAlWnWCWqK3C0mqSp2dabc5eEWjpoC+gFMrl6zQYoASK19tIiKJbNAdkvA7bxPoipy/zrmI4QknzYfdjvoh8h+wlqzlCB9mcNw534aYGHDGh1cPYJ7q8UyaeCxWxCazZtYNSsMMuUs8m6Nzso/IIiU/v+6HHipnMnBLBDPX7Owy96TxXdj86+0b+kSJn92N/Q860L0mQcfTHFJ92dcTpPJ9jOqR6iGPZDffEyArEL7yLBAxTtQBDDGqT7NQg6y9AsM/SzNvJvjnEYU5Y0FngOatGnMNOu32QKTV+3aSQ6wmV8/5ACepv54dsjBvD/b+eQ4DPjRPB9+1qnkOj8NpszJ5LQgxyBKO2x/F5Ts8Fyn5ePtTM3qoOFXBhVCsJuLdNFjCiEjfenCMvFxAx0+vuOoOFJ9hWN0huyy7ip6mjgsusROVrrDbZuGLcnXAAD9aUYqi+PRNIVkK4MeZkOIKozBQlBIMl7+lELtEJs8cna8n18V8BWjMdqCfnTR2uppxEhS0s1XQxyh+rxXCQBnRMBr9CEmXFoHyJbKgKTQgYT/S8kfBqtGlVY0D6id7yR/5A68riLwvuiNz0DuzyDjWbweRjT3qN2xmblddVMQMY80hYEOH7S1vI="
+}
+Expected-Status: 200
+Expected-Response: {"requestId":"AEP-REQ-0001","status":"SUCCESS","errorCode":"BCAS0001","errorMessage":""}
+Notes: Saved into sync_inbox_central entity_type=AEP_SYNC (processing_status=1 RECEIVED).
+Notes: AEPSyncScheduler (30s) -> POST mock-device/setBulkAEPData (destination VENDOR) -> inbox PROCESSED(3), sync_outbox_device SUCCESS(2).
+
+---
+ID: C02
+Folder: C - Central to Local (positive)
+Name: C02 setDeviceDetails
+Method: POST
+URL: http://localhost:8083/BCAS/setDeviceDetails
+Signed-With: CENTRAL private key v1; payload encrypted with Central SECRET v1
+Headers:
+Content-Type: application/json
+X-Signature: VyiJnOQvMjOVpTU5/74Dt3uKGIjb/xRyc+ldHf2m6ofLbil71KNSWdHgsNXg/nIW4yuO94D/Gyjb1QPC12iUMZjBlU2WZQ7LY+66uEZmlyK9PgbcoL+u44EbETsdbiDwzLG9/ZdOTRP0CQeEMLEFBcZvlYelpUKiC6gSpAAcQG3WdQGTr0FEqI1AciXD/Ih31FEergNonAU2ptjMVur+iX4+bHdCjuQYsD0aKL9b8yfbQN0bHk4esuv0nWNA2EQANMm112bto9jbOXQX0i5Wuk7BQCXYZrY0zT+8Akd1C3DIikR3WKpTuFmdVY1llNHMNXTyH/VH1gK9bXwO1QqQrQ==
+X-Key-Version: v1
+X-Signing-Algorithm: SHA256withRSA
+X-Secret-Key-Version: v1
+Body:
+{
+  "vendorId" : "VEN01",
+  "requestId" : "DEV-REQ-0001",
+  "devices" : "wzVvnUAyGulKsUZxXQIZq1mzQKETtSJugdo3jp2QYErYT3pzxYpFgZ/OxcwGO6nMXxzAhP8qvDY6+acocgmNnVSoKUvgO/aK8tPrFDxMBHruZAFfmK/LahtDv4mEUXswx5+GD6cD7mkkaDaBHC857j0YRfC6Mn7eOBpBVR7S9TZbJFyKz8hS0GRTNd2JhRUmwXBOiXf7zz+7Zy0NaKCkDbW63hHCIAJGGq+GzS2h9exkOr4pvxnu1uXSdNCb0guEVAJqC8mUNP1vrzYAIrfxn5LeRSNQC7lTxFNXjkO3KRl9JwoN4WIjU+2U6068mecXOK8ORjFKys/DFoJ+TlqRybvi40Ila2iyIYfvw0Hx67HD33Xlu7lUylYHvA5Z+i7TJh+YY5JsGF5XHUjVd89mtqjY0xsIZZm0gSXPym0+jPPbY/oKx33wqX+3oUM2BSe/JlX828ksO1eTv1RrxrgODxaxrOIVy+ozS3bN0LhwTdJbvcCQjIXcMUfBG+PFafoluZ0a5C6OolU/DD5WSFId0hLEAHFrYoyTFRf/rKUbCFLI+VMmSRWC39YaBM+ym/4TNOdeJ+7D9HfVNBvMOzFXYWAoV+Y8E7CUncDGGcjXzjcfWJQJtc+D5chvWAbENLdwTGSwBlyE5uXDyThhbMc0xJQRHk48HxVDNtYbIrn1lxPOlXeg2GfX2Q=="
+}
+Expected-Status: 200
+Expected-Response: {"requestId":"DEV-REQ-0001","status":"SUCCESS","errorCode":"","errorMessage":""}
+Notes: Saved into sync_inbox_central entity_type=DEVICE_SYNC.
+Notes: DeviceSyncSchedular (30s) -> POST mock-device/setDeviceDetails -> inbox PROCESSED, sync_outbox_device SUCCESS(2).
+
+---
+ID: D01
+Folder: D - Negative and security cases
+Name: D01 syncDeviceAccessLogs - MISSING X-Signature
+Method: POST
+URL: http://localhost:8083/BCAS/syncDeviceAccessLogs
+Signed-With: none - X-Signature removed on purpose
+Headers:
+Content-Type: application/json
+X-Key-Version: v1
+X-Signing-Algorithm: SHA256withRSA
+X-Vendor-Code: VEN01
+X-Secret-Key-Version: v1
+Body:
+{
+  "vendorId" : "VEN01",
+  "requestId" : "AL-REQ-9001",
+  "requestIdentifire" : "bcasterminal",
+  "serviceName" : "syncDeviceAccessLogs",
+  "logs" : "Xy/9UF3jl1tDzWPeRGZm2rerl/1I2Nu6DnzHDm8yATyGRntQiZKaOJPrpjFMdJTZY3PHmYPKeSLHbuGZK0gjFpNI7h/1St6CcEjpqykwPWHIIULQb9HEH4GfdLdsFMBUIFgK8BYZsRB1iR+del9E6a41ILuePcKTTfcJa26nBLBEG/Nd4tvwpV5AvCJ2mSS5TThP7eotYSG8hWOstF9ychJImyEOQ3R3rSf+Cn2ms+0x7v5bhVk/vYxNFi498Y6UHkB4xGOzggm8r9z0p2GhkURN14mIeCXBiVPjvVKTy6UQ3m92jGxeI1+pbAcNCcUDWsumNBCd1gTAN/sE6HkrMBezbQ7zk0TugbZnrdBuNQeXsrPMfUHLp/YuiiVQzXRXZPy7c4GlS3QMXI1cBSPZjeNYeOcxTr+yIQUHgZGMhTb9QdSZ6J0La1DxM9BYDWbrJIlOLZ9LGoc84TZxpBPkxnS/pMXOJN3vS/9y5d8XVwbMpKJ2pyRFr8Bttk55i6iECdrL0HcOiOCDhV427sN3UHGzta+mzxjZWfoGTA49wuO8APBs7Pjpwk3YD9gSeyCijEHocjmJBt/JrZsehZMd/cI7nfKdtAbE9L6Wa0RUvXGTXe7LpcsmL38DIkJP5zoBSz6STC238eRAUh3zCJdvOgoKVNENwSkQt1T+8nA6iJYiJyRiMwztVbXmK2sNa63xNhVruOtgZqnRIHdq0rRfQCiq0RgRHMbN8vLMMKqkEhW6kIb8lDHEkf2CpTLTffzWoPWMj4z4igjxxSRhXIBRCA=="
+}
+Expected-Status: 401
+Expected-Response: {"timestamp":"<now>","status":401,"error":"Unauthorized","path":"/BCAS/syncDeviceAccessLogs"}
+Notes: X-Signature header deliberately removed. Log: 'Missing X-Signature header'. Nothing saved.
+
+---
+ID: D02
+Folder: D - Negative and security cases
+Name: D02 syncDeviceAccessLogs - TAMPERED body (signature mismatch)
+Method: POST
+URL: http://localhost:8083/BCAS/syncDeviceAccessLogs
+Signed-With: VENDOR VEN01 private key v1; payload encrypted with secret v1
+Headers:
+Content-Type: application/json
+X-Signature: lZLVqeSdUQtT/e8DbDdpaxI2NiUqahTzMc3PDwytnms1ldwQNwKVk8eJqeUMO4k9r9yie6ttuYkd6Wdo2QSts7Ee8CDiIalchAOCyLfpzTjy+QvnMgShb1wHHF1ALAPSj4jmuRB4Kj8wQUMNZrbZL2Ll/M2cKXuaeaV3H1aDeMr5t1eLQ41lTovWBV8rvT+vVWyPP6PNtrYltTE0+oNLRibwZ+t0x1kLscA2alxavM0kHRa1iqIo/CU0rGFLzFb1qVhmqWdPp+RMv78lF68/h+cothnzE5o0y3YW7ZAQA+jPA9sRnEnvG39gpq7Ru4MNgy71TD8vWaWsTOlpxYvKlQ==
+X-Key-Version: v1
+X-Signing-Algorithm: SHA256withRSA
+X-Vendor-Code: VEN01
+X-Secret-Key-Version: v1
+Body:
+{
+  "vendorId" : "VEN01",
+  "requestId" : "AL-REQ-9002-TAMPERED",
+  "requestIdentifire" : "bcasterminal",
+  "serviceName" : "syncDeviceAccessLogs",
+  "logs" : "iIgRYNbSuzbgczeLEkLytWPDcddLErHyprRwMzmDLYoTizhhcctSXoBDQUk9seW0TgJZrSMcKFx6zcuZ5nEkZ5l6KUIJcvrovhHtRLl8+E8dB32JvPfacVoGF8MwLz4+84wk0IhJhkz//pLIG5lYeyQT/yJ9V5knp+WLJilOJ4Mi+U8eNAYuS+szddYr/xToDyfErMjs9I+4+P0bfZ/vZBuy7ogBtCxzpmXY6NmbtMwn5BauY4GpG7ijTqL0u2Ze7PwfUSqjL+8jjDGm+fpw2fcwECHda7DsVZZk+J7jgXlZYvZIPrB7ytQR/RdPyZFEXjqXDY9wzxq6VnNxbjPV8EZSRRwDIZEDPps6U1C6TE/fdIfna16buHT4FKaFP92Ta6ACK6sbabk4W8V1dcDzen5LkX7lxrJ6vwLhMMOiY96fpL4tXsh/LGwq7xfcvnVkw+eqotLlZN1PkWN4ZWpYxwysfF8bOr7SvQb+bR4eH7HE5BXdLZ/5Zh7GKsl+ZGb1S2o6BiiO0e6kCoTU/WlhRpgzegXH+XUnpz8FwB1VNleLkUL4IAoLRuxmj/0YTI8GFwwR9M0J+GI2GwI1x7eIs+1arjY0Tj8h+BwEyNh556dgA8EI6mQQ3toXX1R3n6CX2a+XsgaKVNS6NPboarnqIOEDTujzS3uavF+wSx8OEC3E5xyWwWQJTEWYgiXj42ZqFMlxq+B8Z2dsz3SgFFZM35FGmMJVaGonuenRV5gRgeLQT7rkLy2ntabAHJ5U2zOGlJnPh/WEgoxNC1S03DeC4g=="
+}
+Expected-Status: 401
+Expected-Response: {"timestamp":"<now>","status":401,"error":"Unauthorized","path":"/BCAS/syncDeviceAccessLogs"}
+Notes: Signature was computed for requestId AL-REQ-9002, body was then changed to AL-REQ-9002-TAMPERED.
+Notes: Log: 'Signature verification FAILED (canonical + raw)'. Nothing saved.
+
+---
+ID: D03
+Folder: D - Negative and security cases
+Name: D03 syncDeviceAccessLogs - UNKNOWN X-Key-Version v9
+Method: POST
+URL: http://localhost:8083/BCAS/syncDeviceAccessLogs
+Signed-With: VENDOR VEN01 private key v1 (header says v9); payload encrypted with secret v1
+Headers:
+Content-Type: application/json
+X-Signature: gdKnRgZeYrMPZCXEGFJpSnie3AsG3lZZr306FXEeEpIfHyicw+b7sK9vSm32si81IcZmBPzAHflEMMdMQt7tUfrFHSpEhpYvPnbZqlz+oyBxLYs9u3kFd4V3/J9l9JZrem0gP+Inyn6eE2vV6fOueLgkLaWh/fFlyykI1HL/4QvnZqR/IVFNSJBjSM2LRZNiBLm3ozy/L8tUM/eTjAU9vfQaSaLRvkCchu1yHw4CHJThOinzSDr9exwNp7x8/EPVr2QyG3r1pf8ItEm90iSwFdLA1w7qDUNIX+Fvo45ZtJPuCwVSWxYgJowcTdJJW2hhcOiy8/jh5rmBwR7oszuztw==
+X-Key-Version: v9
+X-Signing-Algorithm: SHA256withRSA
+X-Vendor-Code: VEN01
+X-Secret-Key-Version: v1
+Body:
+{
+  "vendorId" : "VEN01",
+  "requestId" : "AL-REQ-9003",
+  "requestIdentifire" : "bcasterminal",
+  "serviceName" : "syncDeviceAccessLogs",
+  "logs" : "cHqJ8xR6CcKmQxoME11TgdaEvyY/oBfOXNZ0FHqAIyAAXUnZQTbIm8uSeIj6+aCQJWZvgxe203uxhzXI07UEKiUZSWwCjyYzOnDT+DShqwQJpnAGZLs4OvdBF0MUPYprsab3kNHglHeo81txAx0b9V7feQ7BiOpLazNy1IAzTpO+mvtUKdJZuc7cbCCS3cuN63dxtMU7YPGlhDp56/wuRa4d0z1Bo603dVnCrW5NrzRiTlvtjj9WZschqg/kUZkH8LzHzZlZyC7LIEeMGDm3yI1+6Ws5fNvAbwqx/VrldYoAw+1weE6kOgbYBD2Vbv3V+yEjGomYwamOqJ7ZE6acpBpt0GORQNA5HVclyRp/K08vQ7PCQJxKgr9SlaLmcJwhM8GiuDkzy9kF9jSxXZjwDpmF37N1c9gRZL7Z29Fe+WldlQUo1GTPCx4SvyBN8NG4RNG+LrnVUm2ae0MYfQwAhhqM+TUQ5kM3EY31DeUU9+w/es0iyrbKooRuboQ56Ie9nQernZ2jPEzbw5sRk7qIVOb87QwjcRyJJdnezesriHZSqkN7g6tk8iJEp/H2dXKG7l4ULc3pLzxazf2SgrZhlrzQfqkj/3ZUDFYEgOnY1IeIOWFrvZ206VNBcX7DymFpSDJsHpiv3eEYSXKzVrPwhnS9lkPLs9iXvY6nITGX9ysWfPN47p6iqt4ebkFFNpRENq5CdqbCwqF1BK+kq3xiM1erzB+sKRXNXc+xuI0Yq39CuN/TKifuw/1NDQhqfSfscVdrmD8cjtgG1unEAQHFMg=="
+}
+Expected-Status: 401
+Expected-Response: {"timestamp":"<now>","status":401,"error":"Unauthorized","path":"/BCAS/syncDeviceAccessLogs"}
+Notes: X-Key-Version v9 is not in key_management. Log: 'Signing key version not provisioned'.
+
+---
+ID: D04
+Folder: D - Negative and security cases
+Name: D04 syncDeviceAccessLogs - MISSING X-Vendor-Code
+Method: POST
+URL: http://localhost:8083/BCAS/syncDeviceAccessLogs
+Signed-With: VENDOR VEN01 private key v1; payload encrypted with secret v1
+Headers:
+Content-Type: application/json
+X-Signature: Agr8j3bNt/5kfFVaUPqmmAXLpdlkb8og+o0/gW+Ef/ewRQhEOCnYgkL9mDoKcF8O4/eHmiNoz7Q8xifG4Mtp3YgTtepob/WstWQ/qlgFEsAGNPwG3zlLQWOHPLGTzi145H/4ugXywDf2Sy7IrGP3KOC46+AP8P8esiJhDPuXBijcjpVZd4MFGj/cNRjVmG7XjHO2O/C8CeNsW3zk+/FqdFrLfQ1FHlVbvM5D/oPd62sPCNmDcsseguuS9QwxSHlqXBAYm2a81Czh5lgLa/TmbsRq7+FoLD1TdwnYBBxNVcVXKOvr9KEgpIsHptVkjRvW/0meAjartnjaJyenEZTFTA==
+X-Key-Version: v1
+X-Signing-Algorithm: SHA256withRSA
+X-Secret-Key-Version: v1
+Body:
+{
+  "vendorId" : "VEN01",
+  "requestId" : "AL-REQ-9004",
+  "requestIdentifire" : "bcasterminal",
+  "serviceName" : "syncDeviceAccessLogs",
+  "logs" : "+VzZnDBkXAt2hwZd3U4yU5gdJo0qzA74yQ6wLndALAnmCwcbfEkA/Bq4l5Fp3Mic9ChyfulBcI9LsW67XI1NnVpKcLLhDk5reeIigsr/ZQ4GFGEQWm60iQBVY7zcZ6KRp/e4eH0P0kpMZDApyBfWZq5RIe3omVy7bco84WaSj0QDbNIQaw+6h273cLXBRfuX+omQZ4dpnJRy1yZDtTtgre+B54x3XZMCgX1Ys5Ysyb0o3j1GHK7jnfeI2gmyILB/CA+ur4tScDKjCEO15mOrgHihPqaZwOVqldIEOs/wkJWMRi663Sq9Q9I1vvtM7WhD3rVLOudGE0SNfuiRrODKmA82uGqbn1Bypdmp6265huLaCPLLhiSNIkIamW+Kd+/PNsE3lXw+RDYCLIUpJcZUnnxAYTXqRHYKXaBxSeCBDwBoZoSw3tLTnflmP19/93I54rR6MemuZqfjelxCl95R9Zqd8JjwNoxs5jIAcQtKBCNcSjR5CuQTMHLP83dlN/Fzl86prwPmexFWINvgOQBtPxPO7VUw5ITijIQKHLPe+1n+rjeLQvxmw1eaxqVGQbLErG3qLMVjTPn4VziY5/LiclquIc7q/g0l7T03BOXFDnwmKRDwvl5cSKqoOFKIVs0FMc+jpZdKnAc8ykXeRk0mIO9lx2fCvJ+JlIRwTHcksH39qtvOBf414fiJd0qpqKnyIWL7ASVILaLiS20HaXZHt0+x5fyrkAFhNsMsMHtTKYr7YSNyJ4X8wrJxosChM8FqlP9qDjy1YJ1dBSYGDTDwPA=="
+}
+Expected-Status: 401
+Expected-Response: {"timestamp":"<now>","status":401,"error":"Unauthorized","path":"/BCAS/syncDeviceAccessLogs"}
+Notes: X-Vendor-Code removed. Log: 'Missing X-Vendor-Code header for vendor endpoint'.
+
+---
+ID: D05
+Folder: D - Negative and security cases
+Name: D05 syncDeviceHeartBeat - lower-case X-Vendor-Code (ven01)
+Method: POST
+URL: http://localhost:8083/BCAS/syncDeviceHeartBeat
+Signed-With: VENDOR VEN01 private key v1; payload encrypted with secret v1
+Headers:
+Content-Type: application/json
+X-Signature: kEPpmfVrTiZR1W1Km/H2IGb6vW6rnqqiuwHy5Qa4SDzi/drAaL7m9YgOAg6CJgCLbYFSiZXjzQDWyIWxMYMWff8t/kMdTpYjppghL9RJ4Db9vvV0INaL0EC/xY/cqV9IustBRLxVuFyD7PiH+FrG9wPHjOrlmhcR8Ex8Qk/Cfqpyz4XZHLdANA/fRjlEVKkTGWpyPLxDACfMU54zcGUMlBlEDijpks729oYUI/q2Ywmos/8+LnGBYIpT0FU9/7mD5ZQu+QJbPig76bWHNl+/neKzQGCeF09+LnqgqAQXaKZVIXqSL9W0rkSIqSMvLUMGuB/gIYAstqmzjMKNemuBSg==
+X-Key-Version: v1
+X-Signing-Algorithm: SHA256withRSA
+X-Vendor-Code: ven01
+X-Secret-Key-Version: v1
+Body:
+{
+  "vendorId" : "VEN01",
+  "requestIdentifire" : "bcasterminal",
+  "serviceName" : "syncDeviceHeartBeat",
+  "heartBeatDetails" : "hf4mG4EwfmuvQva3Xx3p1Y4vvsY1+0BN0jrXpsU2qd52Db17lqk+PrJ6xIpsXX1prLA11nWITxWOVHzUmnLExjGL2ItlimwMsW9wyd/Cjn7Dr1pH4JlwXEWvFBFUfsPyrbzt80ynH3gQ0aLaW3DdbqFXbeXEtc78adUIGrqqO9p5v+7IAksfKrQtFB3tUzPiWJV2c/Np6xliXuydYUK/Q6Add6ai93mqhjOddPt3yOhpveRvv8l3GP17AOjessqnmaHlxbyl4nGxxJ3sCGNZbuBLu4/xh6qllXz+C8KcZbc4BEEZ2Xnr1YWWWy94o+Y23QAR4295xj8GpWbf1E+XKVSI3FtYDoxnpqLVUKkwlWX5ddQPwVca4WwzSDOWF1a5tchaHIeJCJfhZlDu5KHYGAw4/8mbFKyS3UMX1l/0kX74DPukgTKE9C2N2/xk48G7LyWQn2g+OdQLJr6TmZfAxr40kX7IBzlm+STp7iy6VrXFvC+Yo/WweN/4vZPMXO+fBjtXhgzS3kQ9gcqPpUKTsKMApThMtsdqcn8yCRU65MloASMUM+YtjDR5NBF5XJE="
+}
+Expected-Status: 401
+Expected-Response: {"timestamp":"<now>","status":401,"error":"Unauthorized","path":"/BCAS/syncDeviceHeartBeat"}
+Notes: X-Vendor-Code sent as lower case 'ven01'. addKey stores vendorCode in UPPER case and the signature filter
+Notes: looks the public key up with the raw header value -> key not found -> 401. Vendors must send the code in upper case.
+
+---
+ID: D06
+Folder: D - Negative and security cases
+Name: D06 syncDeviceAccessLogs - UNKNOWN X-Secret-Key-Version v9
+Method: POST
+URL: http://localhost:8083/BCAS/syncDeviceAccessLogs
+Signed-With: VENDOR VEN01 private key v1; payload encrypted with secret v9
+Headers:
+Content-Type: application/json
+X-Signature: nQYgI+FrhMzSjSkWAzweSjzJ9u7bvCO99eJ1WzwddC+aKsTaEpRLB5FZifhcSphSke3diYMIU0FJckX7nYIoV3x81UgtFBae7mKcQMnKzwT+PbLT8vQY9YnQwn9je+NBCbTPYOcaSsxwUpqGkelvSgRgFBx7eKU8cBDdsWHXSZwZneGBtctWOOsA+TYbQvpPPpN1whWu+FGTywvoDMn4K5KJVdkF0PxNoqZika+QrQ9KHSe16yrxDQX4243yJHXmVV8xJQPMUzAUUUZ2i0V8AdVYOOkx6+kGpY6zeKOoBylUfRTjgI7e+/DkksSPlxfspc1B1SCIMPbVScr8id4EXg==
+X-Key-Version: v1
+X-Signing-Algorithm: SHA256withRSA
+X-Vendor-Code: VEN01
+X-Secret-Key-Version: v9
+Body:
+{
+  "vendorId" : "VEN01",
+  "requestId" : "AL-REQ-9006",
+  "requestIdentifire" : "bcasterminal",
+  "serviceName" : "syncDeviceAccessLogs",
+  "logs" : "FvpAyVpCUuraDNaxcEinsrYhTfqhX4L+l0vUOi5fYWPwhzm8vd7lohJTF2kCSxpOvYORZkSSkOr9ZNscZekES540xJ02i+UyviGMw3N+KNBBL3CJjEi2BWKiq0JWWxKJkezEyE4jcq6liGVVFKPsNDkUFI8fGX3vIcPzp3Eao8QM6UtJsTPIqrlkCwqvEspbRLDk+pjN3+iecrbPIbIW1YgiMgGUE8O382EmcV2Mv1PuwWWJHS8bEBeyT+4ww0V6BBAWBH8ue4rhKSST4vjkyQ8hA6yb0f6d6AuCEEZozA8M/govX73oVHQ1sB79P7xKyunLUdV/+hK7YY+bDlZlIwaUD9Xft2o+PLLC7aGcdpdduzknD1SLD4G9cJmdnNUvh8lEezIZ6ZcI+CS5kpERgB3b2z3UNnwXPTAvx7vbGS9hp/J/OJNlLdaj/osoYLtBX2re3DPOa8lK+vNtTvb8Lzsrc/Co4rEacRxX8VoP1tc4mojgJmajZ+3xJT7mgwsfaL1N5/SvKZzH+iqOAjhGdIPZaeKyWHZB4igmygDsNcyHfI8oqlqMRoxPcx0kC8VjJohbXNN6hKpkc+Sti5htK7XxcFNeyM931/jlKICGGmJU+0OpgrYfYLY+HSqp+e3Qr24OvIDjQ4toOJXYyytLLkY6SSEdwDXSpNm1zlCOaTCqy/IlMpT4X7kMXiMZiFbQAs+krsdUaKtCLS//U1yNv+DcaU4FZrrRRGS3NK8zqeHX2gGrfN26MbNRu1/anB7nREYG/NQGDTlWdDMYvcN31w=="
+}
+Expected-Status: 409
+Expected-Response: {"status":"FAILURE","errorCode":"BCAS0118","errorMessage":"The specified encryption key version is not provisioned. Please provision the key and resend."}
+Notes: Signature is valid, but X-Secret-Key-Version v9 is not provisioned for VENDOR/VEN01 -> KeyNotProvisionedException. Nothing saved.
+
+---
+ID: D07
+Folder: D - Negative and security cases
+Name: D07 syncDeviceAccessLogs - MISSING X-Secret-Key-Version
+Method: POST
+URL: http://localhost:8083/BCAS/syncDeviceAccessLogs
+Signed-With: VENDOR VEN01 private key v1
+Headers:
+Content-Type: application/json
+X-Signature: KNmkCFHGMCkr55aawOy0x5YSEnRT8qD4ZydLmPGEw7lC8zkGKZlN7SMDbXUWGznyMs7rsqaezttffEcQJSXmViPf0iELju/r52waIceSZXebRsmxeKovftu6O9gpr/Mwc0RItXmRmm0elx7EZDCfJExxZBK3wIlcUFIUCea14VhckXJsLRf2MngoOYvtbiXkLFMYXUR/ScEjv4+xSJH2fCzbVdjrlPf8mumrJqmGjVhJKNB0JztXO97xyYLjoUEZPQQyBXI2L+MjiJoMNqNqAWw9IXf0NuuDjup7MIzVlZ/33JyR3zqw48E6LQWM4IPquCs1UKVD/i598VFgpXEs1w==
+X-Key-Version: v1
+X-Signing-Algorithm: SHA256withRSA
+X-Vendor-Code: VEN01
+Body:
+{
+  "vendorId" : "VEN01",
+  "requestId" : "AL-REQ-9007",
+  "requestIdentifire" : "bcasterminal",
+  "serviceName" : "syncDeviceAccessLogs",
+  "logs" : "yhasRAz4Rlo/pj31koNB2SFu2xirLgbTc4MP2lCEL5bPzO60h2X+PDakdz5JdW1WPHAXk9EtmAYmVlN6Ao71mOD04rnQ7fuO7x+mdp/CiRfZfS4K60zIfV3dcnYoWJZCf55Znc0jVGIsnvWFkMDiDNZo80rTa50fi6a4sl2TKeGO8cKtM+MaS1nkc63ebtTeInVYeu9okGV4cGzgoCbTk6h4oqxM0Sc13q/DOS5Rsfy8OGeSAelpVz6VtDmjKxYEkDiQ+2fnf2Dge/m8D8GJYD1vsJpnZAlM9NpXO+YJ2yMHyGoHSPle9mzGmEKFsK9pP2yEA446/ZKnTOaLw15t1D9xgTu4sr9IGUo9j1mBqScbzOFH376+CdhETSwNqhVRcZ3UBEK3jvDW0B5+j3ucCjKlE2rFzG4Vcp2KuBssuxnmw5li4Vm/k2B15MYHXHZ3lc/HEj0u9Pox8a98u7W0JwSicO4PcAHiNyOz0/XWNXj7zMzgWdeU9FCRXbmhCZGB+ltkMfkpXXwMVHpR9GQ0Ow0Xv7hQfA/CV3q+927fnMFRsu1ItBqP+BH5C2Kg5e1S3NAVGJuLRM8Rfv33P3uMcfVwetDxdHssI70+uvJJ0dwsGMwvNEUnMoj9ZZ6ucuUM5f06DbX28u2icGVfXCrb3SMlqXqn/YSCLDDPoTgo6iGKTZITu0G0yAdPxnxTFpv6PMGZcqaViy56hgbzpyM/q6dnchWLyJx4sJWFKByXwFDrcyUbStp6ld0R9/blRhW/27QDL18QTqOkqqmMqKRXww=="
+}
+Expected-Status: 500
+Expected-Response: {"status":"FAILURE","errorCode":"BCAS0105","errorMessage":"An unexpected error occurred. Please contact support."}
+Notes: X-Secret-Key-Version header removed. PayloadEncryptionKeyResolver throws IllegalArgumentException,
+Notes: which the GlobalExceptionHandler maps to the generic 500 (it should arguably be a 400). Nothing saved.
+
+---
+ID: D08
+Folder: D - Negative and security cases
+Name: D08 syncDeviceAccessLogs - DUPLICATE requestId (re-send of B02)
+Method: POST
+URL: http://localhost:8083/BCAS/syncDeviceAccessLogs
+Signed-With: VENDOR VEN01 private key v1; payload encrypted with secret v1
+Headers:
+Content-Type: application/json
+X-Signature: Yly/HgdhQuVHVSxCdl171q3/1dVVfsdubaS63G118vZCZG+YuYmJXr9DnkM205dELbOgnlc7yWzWsZzjDx4UKhWw+eu8FUmPmFA1zmeYHwMvlAd90DFOvDkezomNKlCSeLG8z+XUwyVWh1mXQ73B/r+e485FbFGG62XZmQTgO4EtNPRmvOVBmr6mGeWNxUYczw5/LAcufc9E3ckE+nzlgFG9oYfe6TJcb/dfsiy9mRGeuhQtE8qAa7pZN+htl4QgHKkmd+x9VRySn84JR0QOvbeT2dMCFMSVrV1qMKdwfbwmX1CDUT1W5/cp/3e4eFC6Hwri9I+hN5lFjXl4UL8q2g==
+X-Key-Version: v1
+X-Signing-Algorithm: SHA256withRSA
+X-Vendor-Code: VEN01
+X-Secret-Key-Version: v1
+Body:
+{
+  "vendorId" : "VEN01",
+  "requestId" : "AL-REQ-0001",
+  "requestIdentifire" : "bcasterminal",
+  "serviceName" : "syncDeviceAccessLogs",
+  "logs" : "Kfu0Q9R5wKO7vsNzt+dJjsEBgfPJkQXuilLVzBLdiau4oEmkA+kOBMTPX8yty40xcSNDWUwJmhz4wT5lCxYuoEOIH46WzfZoqf2XlaGGgnRbKPtLEIL+hjceRDtngH8PNtKzVwanmh915DDRi3SmFI1wC3xAF4sMIYyf7en7pXUk9c0bpfUdZTrhPGVFATo9S8JoNs7qYuDIp1adFgDsBIxr9mJ3QbgBXi+qMYiQ7vkLbzbiJHcaV8q8OD0QKmcliMW6/DcMxkzTJ0TM8p6OxHzb75dxhCRwjZifRcRUkLFIQ2NDZMVKQIfMIcNKNk288uqPLT9N2i6yF61c0MZ2EdBc8lKr5nkPEaQcbZ9fvOgBLg0NvNsR9+L22JjdqbJnarQO5eJfcHxhK2W2ZwSG5rPkffO8GLXxreUYQaQFCpCsGc8VxwuYPxuWuBEYPoOqnI/pCwTrUKuCMYBIzNfKCQyfQN1nTr6KzxR4K/IlUJTXkjbLyOx2aDDBkgzAlf4yInSiU27nmx6JaI4GNwxIen1ctLbc4yGgQxnJnmY/51a0xoFHatrfn8s+VzGlKngb9UwKV3E3G09SgNfGIHmbAlIN6w8E7oufy8kD1l0+aOzAdWx2W6I6n0JeonVmrTnvcuUEW+jqwr5Y1nhkYh7krGkwpW+Rf0ETSx5wdp3v5fb2BIhbcFu+K6pdsoXujpYSilovppgyfdMelh9FPhJUsoo1d+jccP2kd6OschJbmBPIUygINBSfFgI/74fbhWQBlJDiiWIEb9oqn53swMuY7g=="
+}
+Expected-Status: 200
+Expected-Response: {"requestId":"AL-REQ-0001","status":"SUCCESS","errorCode":"","errorMessage":"Idempotent response: already processed"}
+Notes: Same requestId as B02 -> idempotency hit, no new inbox row. Log: 'Idempotency hit: requestId=AL-REQ-0001'.
+
+---
+ID: D09
+Folder: D - Negative and security cases
+Name: D09 syncDeviceAlerts - DUPLICATE transactionId (re-send of B03)
+Method: POST
+URL: http://localhost:8083/BCAS/syncDeviceAlerts
+Signed-With: VENDOR VEN01 private key v1; payload encrypted with secret v1 (identical to B03)
+Headers:
+Content-Type: application/json
+X-Signature: CpDNclhti9hQtYht+tKmPziYgjl+zIPS4oRQgdQGUo5rjLAig4KaIU3xIPlHdSFJ+Fe58aszi0O4lip84Nm2le14I2VNYG/3RYG1MnNqbCsYCWRx3y8ixN7FZjqxZp4fAIZhM30pE4VaNYSNC493yyF0idgJgV+9fEAHQ8XDP4+WTI6Rcgsvq8kNO2LTwtrucPnwtkPNaA0Bn0T1MnnJVr58gEwoaaek4ldmMv0Pn4NEVYSCWjettqxukeo3gGnQ37bPwARPXwc15tvKm1CpfB2rUJj0x5VLYF0Vaj6Xfl7lI0PvyiTHUQGO/I9ugbr87yxym1ejHwOn8IlVhIiBtw==
+X-Key-Version: v1
+X-Signing-Algorithm: SHA256withRSA
+X-Vendor-Code: VEN01
+X-Secret-Key-Version: v1
+Body:
+{
+  "vendorId" : "VEN01",
+  "requestIdentifire" : "bcasterminal",
+  "serviceName" : "syncDeviceAlerts",
+  "transactionId" : "SA-TXN-0001",
+  "eventDetails" : "Xzxyix+1PfEOzgtPN1+g6Nrv9gre09+/5OKAc3jGIt8wo707ivPBviEWvmEGjd9Cc4pZNvtTI5g4i6mWFYWOMvtXPhUV8w33Ywmf28lHAFrgvVYt4kxublYF+RshjjQWHzGxuQ2qvUfujsxK9g5FFejJrupAhp0SncI6E5Z190sezs2Vbropj0r3lYrWH6+hS9xVJZXsIt47EmVt801xzFoQ1xbj9OQAtvoFFwGI70tQfiGhBRoqTlhhaIFjO5Ix4MYL2VspFeY4ocxZljJA6+DjvlQDH33SLZmTlV62Kaga0GiaImJj3I0StKP/BBoxG9ApKEfYo0r0agN5xquiMkPIFvvj7puSExn6Hpl7QizrDlxhjvSlJWPY+YagrfzXEAnf30c7Fj4AbI5ZpIHFJYZaIN9UXJes"
+}
+Expected-Status: 200
+Expected-Response: {"transactionId":"SA-TXN-0001","status":"SUCCESS","errorCode":"","errorMessage":"Idempotent response: already processed"}
+Notes: Same vendorId + transactionId as B03 -> idempotency hit, no new inbox row.
+
+---
+ID: D10
+Folder: D - Negative and security cases
+Name: D10 setBulkAEPData - DUPLICATE requestId (re-send of C01)
+Method: POST
+URL: http://localhost:8083/BCAS/setBulkAEPData
+Signed-With: CENTRAL private key v1; payload encrypted with Central SECRET v1 (identical to C01)
+Headers:
+Content-Type: application/json
+X-Signature: aaCDHhd9P9rUf9vPYj4cZLTKtY/fvTTceHOjSf1mEpt7bolakPC0TxzNB5GVeYCLFHUNesfLiffibsiXRIMgCCl2Clo4qx7qC/azv8aLIjNOfObvJ2I+N0LUtNRLRmIKaURbc60CXGV6fpth4Bk9uC1+giWd6m2LP0g+yFG0C9Cn1oGqmh99z66x4PaC5aB/YqFCWCs5XH19sNrRAuMfcxno64IIFnV1wYUJFcCJdGFm1v6qrlXEX1kbglGSe61qNo4j5uCvf8y3Qqwl4X02G/8zMCMVSPJiHwwaohe61R7n5r4btAcS/zXqxydWFmmkpe8XCZ55+PFoesZQPVxQ8Q==
+X-Key-Version: v1
+X-Signing-Algorithm: SHA256withRSA
+X-Secret-Key-Version: v1
+Body:
+{
+  "vendorId" : "VEN01",
+  "requestId" : "AEP-REQ-0001",
+  "recordCount" : 2,
+  "aepList" : "yXFDOgiGYI+DE5IODq8dFsZrZrqkTPcspjnsIrkF5xgPVETF5ZeSGmJq3XgS3kMHDkWWSxhK7ClBGYr11Uzr7YZIitNRCf1FsD8pIad2URWE1q+NsHDB28saCGYlP3iusdyRce1qVuVJtkZmr7nDWX4LA+ch41rySCbTQrH+p9Fh9r7FjN4QW4IRSg9LtUjk4WFzxBrvAPTTShMEcLzltSxryOWivPVUzT2Ua9m4TbH7M9QDWTecMa2XliChw+miYTLPPihMK1mYJZ59XQ0m4I9HqVA/+pw2sYnQIfkhJaxrwW0ov98oy+f45TeKhEToahX3wSZUEW7Lqai7yGFIwEbSOFKZAlWnWCWqK3C0mqSp2dabc5eEWjpoC+gFMrl6zQYoASK19tIiKJbNAdkvA7bxPoipy/zrmI4QknzYfdjvoh8h+wlqzlCB9mcNw534aYGHDGh1cPYJ7q8UyaeCxWxCazZtYNSsMMuUs8m6Nzso/IIiU/v+6HHipnMnBLBDPX7Owy96TxXdj86+0b+kSJn92N/Q860L0mQcfTHFJ92dcTpPJ9jOqR6iGPZDffEyArEL7yLBAxTtQBDDGqT7NQg6y9AsM/SzNvJvjnEYU5Y0FngOatGnMNOu32QKTV+3aSQ6wmV8/5ACepv54dsjBvD/b+eQ4DPjRPB9+1qnkOj8NpszJ5LQgxyBKO2x/F5Ts8Fyn5ePtTM3qoOFXBhVCsJuLdNFjCiEjfenCMvFxAx0+vuOoOFJ9hWN0huyy7ip6mjgsusROVrrDbZuGLcnXAAD9aUYqi+PRNIVkK4MeZkOIKozBQlBIMl7+lELtEJs8cna8n18V8BWjMdqCfnTR2uppxEhS0s1XQxyh+rxXCQBnRMBr9CEmXFoHyJbKgKTQgYT/S8kfBqtGlVY0D6id7yR/5A68riLwvuiNz0DuzyDjWbweRjT3qN2xmblddVMQMY80hYEOH7S1vI="
+}
+Expected-Status: 409
+Expected-Response: {"status":"FAILURE","errorCode":"BCAS0104","errorMessage":"A record with the same unique identifier already exists."}
+Notes: setBulkAEPData has no idempotency check - the unique (request_id, entity_type) constraint on sync_inbox_central rejects it.
+Notes: Compare with D08/D09 which return 200: the duplicate behaviour differs per API.
+
+---
+ID: D11
+Folder: D - Negative and security cases
+Name: D11 syncDeviceAccessLogs - VALIDATION error (wrong serviceName)
+Method: POST
+URL: http://localhost:8083/BCAS/syncDeviceAccessLogs
+Signed-With: VENDOR VEN01 private key v1; payload encrypted with secret v1
+Headers:
+Content-Type: application/json
+X-Signature: ly8b0V9vWjet8Xrk7FuAOKEiolJ+R2gbW9gzDfFrJKk7HFcn2XnV0aTnui86NhiANRsmDfUZkc1E1P73UA77V4gnarGsKq2lrkx0bUS0Z9XvV5LNsw+gMPVTk9efq6QN5paHwelljnvgqG3uzLAj7CyFW07mrzh8htNVrOxuKn7VIknuUssAR0OVfksV+b/c+xzCShIEDf9i+Ri+Fu0xn3dYoBqIMrevoy/voFRvxmHVarKIMkTToYNG5lE1eCafeeVuV6WUvWly1IGzr/UNWBOWmF/IvSu+BZ0Uz7FGcWknLcx6xAda8jinoGEgnFPV/jPF2zDAgAVskqIOhQ64ig==
+X-Key-Version: v1
+X-Signing-Algorithm: SHA256withRSA
+X-Vendor-Code: VEN01
+X-Secret-Key-Version: v1
+Body:
+{
+  "vendorId" : "VEN01",
+  "requestId" : "AL-REQ-9011",
+  "requestIdentifire" : "bcasterminal",
+  "serviceName" : "wrongServiceName",
+  "logs" : "6prSxUFCR7g9kdUlakkIpgmWpROm0tuZ8/R8ESwjHrC6OQvdD8u+zPqI2EuQYFipr2pBkQyhY6PNLqgsOsXV4v9cQu7vbA9PHEcEjQzdNZA5aOjTctvPNslCb0JBqRGJHwCFq6FKO06l2NeBr4yYLALIfkFe5DMkL63WvUrTFPgC6RvFInHIR7EOdlnYHcgvmuAaevdni4PUr3ulMZQgd7jyK6rjcx/K/gLJHdwFHhbXoBzBcr2IrKD/1SdDvsrukaTmDpg93GyRlchOjby8g0Uxw0ER4DayuyqDJWkgdQbfOe5wdypiJQ9v+cYnXrHFLpWwI1AB+lnTHs2OfYBCU0TmIjjzKS2UiCqQ0tDlsISDv1ymlqmwhm8hSEru91bg5d4Q92R/jTaUGFVArDtDV5PebE+xzF2PT/e0cJfqzM2jB076jgotDq3FL9/GlSkO84NJ3yonwxtq70TCEHCOQ845Ed8gWU5ngxH9OZTM31C2CpGdUX25tOoAhTVSVtJYhDjCkIQcjSlyWrkD/D+HtfEjwrq1UUtc1xfD6GEY2oYOlHHXsZqS/eYirdWSIhPyqJ53G4kNrpu23SR8DcFuxwZ3ql3x98+6Bd5q/6DrpQVCFmCTDRWNqdv+gV8WGAMe+2Jy57KU8TC86mvX5hUiDYwIMR0pWt+YcbpWlcTIntW+ms++/mbUX8zHfeWYkzXF7LKltcjuXhuiTNJ8FecJxCEagADy0rRZNtNmN/amQSE78UOscpFBqkMdiXU0JNvtp7YNfp8xD3fPZv8JYgyrXg=="
+}
+Expected-Status: 400
+Expected-Response: {"status":"FAILURE","errorCode":"BCAS0100","errorMessage":"serviceName: serviceName must be syncDeviceAccessLogs"}
+Notes: Signature is valid (bean validation runs after the signature filter). Nothing saved.
+
+---
+ID: D12
+Folder: D - Negative and security cases
+Name: D12 setBulkAEPData - VALIDATION error (recordCount = 0)
+Method: POST
+URL: http://localhost:8083/BCAS/setBulkAEPData
+Signed-With: CENTRAL private key v1; payload encrypted with Central SECRET v1
+Headers:
+Content-Type: application/json
+X-Signature: VO9o8PptxOMTd25wqeDj8DVZ2cgvcbldXVdkUfTNiTVUEDKR49Vv1ZNa+hf0VnN+RNKZdhfofoX25VX5NXPSSN3+1q5dhHDSPBz9Pdhe47/GGb1NWafAhd0PWMEXMFvpWFGkcpnrHZHJAPvw0gGAINrCEqb9oTShiX9Imny0g6DczDLfwdd5fgwhspG3GM1XeXSuEvhyMRdoYBfZL8u9nUUFBojXoQeXXuGoXgocs3+i+QGFge9S8XHrN8FziOI1uImE9gnpgB+dvbiEE3bWGZj7CMvbZ9tWX32s2V4fPEzHY9CJgL9WNH34BjZHVXjlyUt/vYZJxzKeuxKEmRfYPw==
+X-Key-Version: v1
+X-Signing-Algorithm: SHA256withRSA
+X-Secret-Key-Version: v1
+Body:
+{
+  "vendorId" : "VEN01",
+  "requestId" : "AEP-REQ-9012",
+  "recordCount" : 0,
+  "aepList" : "aL8g6BabBVGNXbeHVGVQtnzBALyhQOZKi7/pwm6HbDcafhv963MET2efE2447SuEvPbp0vjDLmpQE45creiGyUOiI0IWl4L53+kajLMN+BbPtK3hbfq/crvEamhL5wxq2DqSOz7fRoPUxi1P563aPA2ArkX3Ao3+uf2upfvr997hXKaj2AGEdnSwoOwdjh5c+sGroDN7PFj5Zn7EzmeqCZ5oaLUUsX+wFgYvyO532M6eH+TX+/k3WcRLpWUvbP0poNXgz0tyl2smK3mjFpHQgWeeF9MPJiX4eMU78UwfyGWfoihhjNqlU/jalaYmXMOWKJ+pkES3YKvJ1yt/WSB7eePq4tAhDJz9PcVgm2Lw4UtuPi7bcpFFdy0JjyhbznvBdNSxlkjIMtWFInXpNSCQISxmXoBaKv4/rerYarUZAR1o7O7jB2uesL9LazDh81vurquPTR05csuiNIDlYxMYzjg6Uzy8j4z1/3QZtbqzR23R0elXQONWB5s8tWOEak/ePomZJp3lLLvldZzfhVGqEvs96v7AIXCQ5g9+pBeG6MtyYlF6W0nGnBlGfS2xEOrJQt4M6jOpFmkqzm1YN/7FVl4l3M+6GscNQqFpJY6YoSAL2zBRJP9x7r6JYnm4+O3PDDXP69AxxRwfQBNf7BTN9meICfXeboHbAZAUIsIocdjGvBuhWgGGTmjY2b/Ep9KW7BQq1RzVX7P1Y7g/W4D2psYmu3yDmqUEA2xBdVhUTzHu/CwxHNvlFFqjKplz/GxWWMBEmVGXG+kViwFZ4mD0KIjsNoQBP+HEEq4k1H6Greh4pC/djWT23nEQB5XYpWN2LuhpgBNfA7fQd7JRrm3aY9uA3iFIl9giT7qsR83IlzQjbFj6MagcFMZVk/zecRu5PXE+eGI6izh47sDqBUiqXsYekb+ZVuueKhn0S6TCj0c9bhGsoaJvZ5r1/XF5/lESqYyq/gARm3RAkCo="
+}
+Expected-Status: 400
+Expected-Response: {"requestId":"AEP-REQ-9012","status":"FAILURE","errorCode":"BCAS0100","errorMessage":"recordCount: recordCount must be greater than 0"}
+Notes: Bulk AEP validation errors use the BulkAEPSyncResponseDTO shape (requestId echoed). Nothing saved.
+
+---
+ID: D13
+Folder: D - Negative and security cases
+Name: D13 setBulkAEPData - signed by VENDOR key (impersonation attempt)
+Method: POST
+URL: http://localhost:8083/BCAS/setBulkAEPData
+Signed-With: VENDOR VEN01 private key v1; payload encrypted with secret v1
+Headers:
+Content-Type: application/json
+X-Signature: AP4vzyNuccL+EiZwZh1zQsVdBIoztj1CWYPEA9EzFWC+vqMTj6bQFVTIXGbRqaXm2E7Wp5VNtcrikALlUx8hKUMJRxHm8vkHh3gCq0Ce+f/ebg0/JrBUFwcxXqkDmp/ZZKp/SOR90h0whR7qCP53bYAgYJqkJORAWFwFLNigvhTIGcT/IhXUg7y9HN8QliLhn5cPb4krBPACRJ2BgaZycFH5T33ueSfuhfXrLV9qVqH+JXxYwUjlhdRdsMC/niZp5MqedNxnDorAAVkdCpoXW2Ubo+3gDekHdwIVcRvpJ/LtV+MqTFxTNbgrfcucGS4KtnaVR6UjHU055LXQn3XS8Q==
+X-Key-Version: v1
+X-Signing-Algorithm: SHA256withRSA
+X-Vendor-Code: VEN01
+X-Secret-Key-Version: v1
+Body:
+{
+  "vendorId" : "VEN01",
+  "requestId" : "AEP-REQ-9013",
+  "recordCount" : 2,
+  "aepList" : "1B3eYdJGUgf7EZp2I6OJ4rdq8cEA6H5mf1n6n8qsAKFsdYvkbEe2wlq7x3PSGLOdOFq0munWrVh0o87DaPLUtjw2oiHWfHSooD4DVSTMDa3RdbV50VO/K8/BVtGUq4967/mKLdNIgjejt+LDJeHF0rOqSt5oc0qPL7eQ1hffL7PIOgBfTdgnMBzO0htDAtjIX7OxoNBlpqNw6DwthtryOlFslU8R4E/5qtV/NSQQVBuet6xzbBF4Vo1RsuExtxCb8eE3WQEhKqn+s9CYec/bC5OvOmMsrC3mhVHOACbRMojEPlEVp+sMJjgyUw3XPg2dkZl5dmN4nlnOtiF9uHBNMX6G5iLR8UIXksKdeynaPxlRQm8xNdYRrqDx1RQLfGBG7UiPONQ7QJTN8Yk1Vw0rakpFVzishZ3/+MJ+HogV44iK5BEe8nzYdeLXelcoTW1fQX9u4AEbzypvIM5ixLTvu10BzihuDABNkXWbAZ2TWjp7u8C4wx00i+ZfYZCYxxEWrYz+UG9HNm/n0JkZveuxHhRegrEigQQFXa9Yt1Vdl6z+edi/pLkgcBIXkJ9kHNvtCLr4oZBVPRd7zR7x1oOlyGvHdQdDOf0EV18BbgalxUHiNb31A2DAn4Nm6hshJ1P9Gm4I31Yy+teL2lrxiuqVjc3RDl/Se0/CW6OFncyLKmzoX5PxBOyIz/CkxRFgnx8waEXygYRPBDCiaWUOZF+D47zQZ2ZI0Gq9EtyzXYWk+WQdH0dctKkzeVoV/h/0Pqncm4ub+abu+Av62F1/gPc0dOneZhISPfJjCXtMOU2aFAgt/bYaExH6g9hHCGe1RnDm4GV92hEL1MOVRcke4qRNIv2cgFOPs/OoOV8aZ5sVJczNxAbKbu3YZQtb6tOcl4p4z57P9RmE2P1s+He4hczaPB4xnoghPMXlRWgRbeUIMEpvzV6UTgPOYfbU6mIvml93jJz+zg99g+4wh3A="
+}
+Expected-Status: 401
+Expected-Response: {"timestamp":"<now>","status":401,"error":"Unauthorized","path":"/BCAS/setBulkAEPData"}
+Notes: Vendor tries to call a CENTRAL-only endpoint (signed with vendor key + X-Vendor-Code).
+Notes: The filter always verifies /setBulkAEPData with the CENTRAL public key -> 'Signature verification FAILED'.
+
+---
+ID: E01
+Folder: E - Key rotation via setEncryptionKey
+Name: E01 setEncryptionKey - CENTRAL pushes SECRET v2
+Method: POST
+URL: http://localhost:8083/BCAS/setEncryptionKey
+Signed-With: CENTRAL private key v1; keyDetails encrypted with CENTRAL SECRET v1 -> decrypted keyDetails = {keyVersion:v2, encryptionType:AES, keyType:SECRET, key:<Base64>}
+Headers:
+Content-Type: application/json
+X-Signature: dTMYhw2rsZ1cX74W9x3UjuP/67aoet32/10AGj1Z3qr5JxmxamWySxgK/lzIh9Viy1S1Y4Dbkr+ra0V1LieE9HIShCsDzvQDmKoF3hcYwKNWj0IuCEmdeRlROU/xjIg3Xm7BdJ/UhXpHt3v9cbqNWiRqujoEueBoSef1wI11aLkMPE+a8ve774GqJjNfEu9+vhoQsK0uDyTZyuJif6MO+mNDFAM9zsNDhL9W7kwNjvrCZCrBiHgRFiCS5gDsmtqG/XtHWB/n9yFOpXAInCAFzrddFZAvIsw3MKyujRqog1oZ4aUQTea57D+9s1+bvs1DNyMYtgnHY5fDkvKIKYJt4w==
+X-Key-Version: v1
+X-Signing-Algorithm: SHA256withRSA
+X-Secret-Key-Version: v1
+Body:
+{
+  "serviceName" : "setEncryptionKey",
+  "requestIdentifire" : "bcasterminal",
+  "requestId" : "CEN-KEY-0001",
+  "keyDetails" : "ETxpnrvt2DzN1uSAToLDOLofWcGohLJjA3yNMYx05CL49eYBssFBGArANNyM/0FjMKsx5MlcDgxVNi/trnyfqccbUxTYhQp18n05U+68hPfBXdS2FccKGi7UnTA+FuGeUK8fHzjbiV/v4JvOv4Bh0X0yVxGrHFZiuqcBsGXWew4PE+hOJmgfHXOVHtx1Iw=="
+}
+Expected-Status: 200
+Expected-Response: {"requestId":"CEN-KEY-0001","status":"SUCCESS","errorCode":"BCAS0001","errorMessage":""}
+Notes: Central rotates its SECRET to v2. keyDetails is AES-GCM encrypted with Central SECRET v1 (X-Secret-Key-Version: v1).
+Notes: Creates key_management CENTRAL/NA/SECRET/v2 + key_sync_outbox row (destination VENDOR, target VEN01, READY).
+Notes: After KeySyncScheduler: row SYNCED and a MIRROR row VENDOR/VEN01/SECRET/v2 is created in key_management (+ keystore alias).
+
+---
+ID: E02
+Folder: E - Key rotation via setEncryptionKey
+Name: E02 setBulkAEPData
+Method: POST
+URL: http://localhost:8083/BCAS/setBulkAEPData
+Signed-With: CENTRAL private key v1; payload encrypted with Central SECRET v2
+Headers:
+Content-Type: application/json
+X-Signature: AOZx+nEs2CWmayyJgqeIMdOrvtYusMwNP9q6A9THAaVjTi9YOtCSgj92yICnGUBymEd7yZNiU8iRIaK+hz+ho3h0TFBGCQBLP61q6Ozk9NLDZ3KsvghWXceXMrNPJoKq9hF7VOIEryy1ePuqderFkYVYE6zA2GevIhpnGfDKSXSJ6M337l+Gcm84P6r1lG09wRiaNpVn9QhSMnw/DKY1kGlnki+ikeQXN2hcGakjYz4jlWD0epdAn6+dym6+nJZsrsPd9gEI4e0VzooTUA+95q8WAqQyhaTGfMfb+xmKFrc5pYLczl4DKXQDmhfi/DP1/nyOBQczaUikiPdBFw2PUg==
+X-Key-Version: v1
+X-Signing-Algorithm: SHA256withRSA
+X-Secret-Key-Version: v2
+Body:
+{
+  "vendorId" : "VEN01",
+  "requestId" : "AEP-REQ-0002",
+  "recordCount" : 2,
+  "aepList" : "jpFMkb23yW2unUra/bcw4tBrteeW/iPd4eJNoSir6SBM+D8EL9SKkZb3BBUX+nM0MPRu6KpciuS3c2utJod5AHQrU8AHR6s14qiFYKrWU8iv+R9kMS6yLMXVwVP7lHTXMe7XhmdwDvRGe0p0LT0IaI3mFGGtgS0vjbio50dCF9Twbw8VCpRsrIzu3hSyxKZe+9CIxtS1cPr8DsVzWsaaG013yDp4LZBoSevpUl68Uw2lwGA8Wucbo9wkQcJZhIvvhrH9lePmhNhF8ZWQoY3wHhHk7QAkAmEusbsj2EK2vGcRgWsC/LMMTML7bgd/ryRHm61km682OQNRtvBADxYbiRFzi4BAvAhAwU2yef/8ooJUptnhWkxGQFJGh3qxPjzHPE9GkZ1MJFvp13oyEnSa11hx/UTh0zYZFSf/zI3rMOQU00G1aBEzXbzuiZyuwPGTYA1uw9ibaw/lYyB8/ZzDAGue8OaerQOpw05//XUZGrxycXkyLaWrlJ6l5eABWZUeKilABN77if7esQtqlaz2kXsJwQ6nu08kP4mS+4nbbB29otiuNgnNnYvJYMAjrM/XYFTogvoOgZ7xgzrxfRQS/K8BEU/PYo8D6KsVUG4cqasSOyLcPxhxw/kP3iKo0GE8OLyEYURGtfbt3d+irLbhC2YXX5QJrShg0IZzOADlF3+4if1fEvdz0gVRL96gbVsR5eGjSjsL4/arLfo/vN3kc9Mr5R+fxVl+CuEeL5TUGJmSv4jq1tzfZqus1FDrgMsir/viBsp8PeirS8csqjtcNz1Ltb9pwwjzCZ06h8Q7QsXn/Jj8aRnpZjgOxAtHGb9xQPOOmUqYBEIb1nGzu1tyvQmJI+cWDsTM2ghpdwqLOUmaXQEQY8EopR8yOBHwdU1XQs+RHxwfHIlhTmbFqDHfMPjV7fNLWaHpwuru2Yd7qVZE4dkJJF2eyxbDwaKBViZgPYt9F/gPONf8DLw="
+}
+Expected-Status: 200
+Expected-Response: {"requestId":"AEP-REQ-0002","status":"SUCCESS","errorCode":"BCAS0001","errorMessage":""}
+Notes: AEP data encrypted with the NEW Central SECRET v2.
+Notes: GATING: until E01's key_sync_outbox row is SYNCED, AEPSyncScheduler logs 'Deferring SyncId=.. key version=v2 not yet synced to VENDOR'
+Notes: and the inbox row stays RECEIVED. Send E02 right after E01 to see the deferral; once the key row is SYNCED the record is pushed.
+
+---
+ID: E03
+Folder: E - Key rotation via setEncryptionKey
+Name: E03 syncDeviceAccessLogs
+Method: POST
+URL: http://localhost:8083/BCAS/syncDeviceAccessLogs
+Signed-With: VENDOR VEN01 private key v1; payload encrypted with secret v2
+Headers:
+Content-Type: application/json
+X-Signature: N35RPpV3JLzhIudTBPnSuQKZyn4LPh/Nzwl+KrFBCiZKJTCs/a8JFB3OZqThw1VG7lgGoPpvW/MsJhzcvVOC6iMe7C6NSzuDHO+d3dF6/tARlnpAQ6enYQrdWq1lTSZo9hP0d27qFN6S6PqsVfW+W83Gc70v68OpHgyyBzyU+YssWhIMo27ZXeqUyGvjmmgWU3VCUBG0nftJKoct/Ii6TMLFY6AiljkAW+2ROHkOJ6P2EbFh8SKTYcO973iJi5KXneoHlPc82fhhlwE440ZqDfxYW97RBu+BC2oypqGcIqYmXqIJQSCpkOYJnMSN4Z4JXw2YjjcEuu5McetyleLIfA==
+X-Key-Version: v1
+X-Signing-Algorithm: SHA256withRSA
+X-Vendor-Code: VEN01
+X-Secret-Key-Version: v2
+Body:
+{
+  "vendorId" : "VEN01",
+  "requestId" : "AL-REQ-0002",
+  "requestIdentifire" : "bcasterminal",
+  "serviceName" : "syncDeviceAccessLogs",
+  "logs" : "kb6W5Vm74Jts0SeBofVS9H+DklglUecVJIxfCy6ORZWwR81+Uw0QwrkT2glR7eCHoK9TefCWVLQJWDxKWgPb6jmOviI4HR0SN+hIlISTMcmWosrjTE7028RTXVHGuL35YYIEZUytT7p9RmH8KbbB5Q9/M/z2g5cfjgbC1TDEgxa/XrOzcTy3AbLM9dtV6GcVlEEy4P3v5viCOJa780U0+6gFlPzpiVkliRA/gRjgoG2zorSWyu+tT1aElbTH07pDMchbdBjhLroWxYC+IHhmQbymArIFDlBrJTFQ+Mu+0TR5hkPTmtPVOPcLtJVNOqOIH6rdT5f0/5D07+NxOAaVpJGIrJPZb8ovNPpJlhP5fpwVkhc5NQ/61U+KtbamdJNkVgxrCMazR+KMpNtIpT5tKnlDhsHuVfvkLAgy8N2Ht40oEup0MIkyyPFLcrseNFhdaUT1/TPfnvYiIFuXbLbayhPf1ARNP1yzQwkl20cGj0tT0WrtEmcyeTnMMyYda1dlRF12NMM8tViCITtHTfDgzUoDIkOc40Z4Lbrg1F4H5ScZ0esbnPj3F2M+oLafAfznKEMysWRtlml5OH++mZGlMoVa82BhCQg804WOkO6FcsnVbnlcDEU3LBqUWXdbfpXSni+msNrsBnFYr6zihSeexfQkIqsvDeqhmV+WE/kb6SzaODzcIdtQFLQhk3ebZANQ0+DeeSCihxposDUtv9HCW/PGR2YEyw7he/LNKlclOEhjQTl1o6UKkcgrAv17rAI9pFIxk+toETZ77VTpS8ISOQ=="
+}
+Expected-Status: 200
+Expected-Response: {"requestId":"AL-REQ-0002","status":"SUCCESS","errorCode":"","errorMessage":""}
+Notes: Send ONLY after E01's outbox row is SYNCED (mirror VENDOR/VEN01/SECRET/v2 exists). Sent earlier -> 409 BCAS0118.
+Notes: Vendor data encrypted with the rotated secret v2 (mirror). KNOWN GAP: with key.destination.validation.enabled=true the
+Notes: AccessLogSyncScheduler defers it forever ('key version=v2 not yet synced to CENTRAL') because the mirror row has no
+Notes: key_sync_outbox row to CENTRAL, even though the key came from Central. Workaround SQL is in the guide (step E03).
+
+---
+ID: E04
+Folder: E - Key rotation via setEncryptionKey
+Name: E04 setEncryptionKey - CENTRAL pushes Cen_Public v2
+Method: POST
+URL: http://localhost:8083/BCAS/setEncryptionKey
+Signed-With: CENTRAL private key v1; keyDetails encrypted with CENTRAL SECRET v2 -> decrypted keyDetails = {keyVersion:v2, encryptionType:RSA, keyType:Cen_Public, key:<Base64>}
+Headers:
+Content-Type: application/json
+X-Signature: LMM8Sr+ZZENDeuwcU80F6kBPl9U8guEPxlw9WrXrdDLN9xvYe3vi4cWRi7teBfW/966N5mR4kOSYVlKP2JIQQZSJXOZQLxaZ27jup1iuzu+Im8+i7KGYflz9LTrEcdYPBBv2MXfDFvjGb6g48r28F3/M+JORQ/7teAvP/jgjDev/3EQ7pK8w2B67aFkugOj1wD0n/FgfvWrYFchHoyFQ1ccEDuTIVt2KRRrLqnaTK20qyd2+DRZdYkj7kmb2wjWR8GUX4vu5gtspLtkxqmfjpjdsCjeXqqIFjpMzbaPsOwo+5ZtbVYQcMzLjFG9JGoJO8GRmXsTYFTxfBq0pEsiMlA==
+X-Key-Version: v1
+X-Signing-Algorithm: SHA256withRSA
+X-Secret-Key-Version: v2
+Body:
+{
+  "serviceName" : "setEncryptionKey",
+  "requestIdentifire" : "bcasterminal",
+  "requestId" : "CEN-KEY-0002",
+  "keyDetails" : "9yedVnhiu6gpC6kE40ZWTCC0FJXWtmvTNudgX9T8eWZsPGl5iRl+dJRfj6JuLZ18zNMEg9d3jY9VdHYoFtWuwmU4HZoh1Vr9JnLwG9uVpIivfztyD71Jh8+Azyl0thIkAbdxSX8VHLNDCSaH4m1nJqtl0zHwD5dthpHAvk5QlWGgB1n5bGV728EaE9nYQjYH7CwVpEv1I+mO1ZjGmRD9u7rYmGeIwpNNksX1Dw3HG+43x6xRFkYHXhb9iz9dvqc1tULM/qbAezEZGlg6u7Xru/5joV2ijcNRlPEFGR+PLT1MiImFMhAoDVuBL2+Dx9XR9uwqmxk+MoiOqm0pjEBJ7tz4L+lOVze3JoOG7jI9Pe3CQOfrw7p85RiV0+XDI2XAPL3hb1x9voij1WRsklmhwnvmYhc3szYHekoHB2XAkurgX9xOb8PIOgw2YMJXXSsi/Sjbgq2Gq8V0FupvneACNqK1gRyhSOB0e7Zur29uOhMoulXtFl7vS4dHWlhI128MJxILzivrZFjOvSofD37S/UMYTHTbHxyFduJ5xnY2k7+i9PULO7xKh2z2CR/OrXlDmC258Ab3lNobcQN5HeXvfTW3Ne2PtMs9NmLJcq2WosuFSqq4h4u/Anav+X3wnmW3c7ce6rBGAzliM/zmA40="
+}
+Expected-Status: 200
+Expected-Response: {"requestId":"CEN-KEY-0002","status":"SUCCESS","errorCode":"BCAS0001","errorMessage":""}
+Notes: Central rotates its SIGNING key to v2 (still signed with the old v1 key, encrypted with the new SECRET v2).
+Notes: Creates CENTRAL/NA/Cen_Public/v2 + key_sync_outbox row to VENDOR/VEN01 (no mirror for public keys).
+
+---
+ID: E05
+Folder: E - Key rotation via setEncryptionKey
+Name: E05 setDeviceDetails
+Method: POST
+URL: http://localhost:8083/BCAS/setDeviceDetails
+Signed-With: CENTRAL private key v2; payload encrypted with Central SECRET v2
+Headers:
+Content-Type: application/json
+X-Signature: Nquxs5XtTMTLnaz6zuXdIJTT31IJsJkfKzTA0ewsYFBcfQKVgHbWOoog41sc084zUz4l0sHIFRZZr+eQspeH04mYh2yVqtLW81HEBPBY+Ipepk4rIBPVqZqi2luNtsXP2Si7LHZI2n0Ve+d/W5QtYa3CVFYoG5S8aWI1Rfh7QJCkId7sbPcXXHZh4cxCEuUiNiHDoYupTM609cVxJQQTEBzgxKHfCUR7W1JbX0JUMRSLRgZLUQtImOqoePbFuKvh47lEtExrbeNhAl4UXL1X7gJnfCTf7WW8F2GAlu02PfQhkeH0yXwL54DlGzdVQlmnCe2c+vxn+lizonB/wg+pnQ==
+X-Key-Version: v2
+X-Signing-Algorithm: SHA256withRSA
+X-Secret-Key-Version: v2
+Body:
+{
+  "vendorId" : "VEN01",
+  "requestId" : "DEV-REQ-0002",
+  "devices" : "bsTjP/bbIu1ZDnyg7sciu0laWx/65nklPwDA/GVZQGmynn7fW+nRONu9fZZnwes62DcGLhvJRCEspv6vYx22Urmjejovwjs5sRChkaaH389MW7pIzbRPTdmx8SAJqTYB7B6q8LrTbx6T74ZCBBKkVpQIi43CdwIg6WZTaPZgcZ3pI2wYvd3LFGP06+Ui5e8VXcq4z1keHNPxpG76WYxdXfK6AcJlhpvrldrZz+dQ5FJL52yVerJW0w9SCj6ReTzOa4WRLjLdln2o3sDA0u3xUz7WyOhCp+9daiuig4+TLsSTQY4vvmKkWIANRLOGt15hOigRbM6u/RAyWKyR1Koho0kfinmdkjutW1cosBCT1AsI+XIByKhe5x8o3eeuu+t7n0JxsEQAbsh0fWf3lcRvAcMyAegsfwZCjndOHrQenPoDV8L6aWewWmL2WPCAkaK1msjHXoS4N3unTayAt2GI906q6j9+nvU9N0QBHpHR48L1lsFO13pO6XzLBhYzu/EL8jkA1mfYxv0QpX0ohTH4P/lU2+/0M3jyEDAe995j2BYYjQa/1LWlGp/4mTBHcRmGP+Xvqna5eFhACjiPdBaQ6+3RoJex/WtJhIPtPWKxNkC0vZfX/JJg4v28XaN4YmoWvj04RVVV759pZk8rwX27s9wZA3BIiJHEVCrVpI2HTsHRaoQcDc3NJg=="
+}
+Expected-Status: 200
+Expected-Response: {"requestId":"DEV-REQ-0002","status":"SUCCESS","errorCode":"","errorMessage":""}
+Notes: Central request signed with the NEW Central private key v2 (X-Key-Version: v2). Accepted immediately after E04.
+Notes: Forwarded to the vendor once Central SECRET v2 is SYNCED to VENDOR (E01).
+
+---
+ID: E06
+Folder: E - Key rotation via setEncryptionKey
+Name: E06 setEncryptionKey - CENTRAL pushes KEK v2
+Method: POST
+URL: http://localhost:8083/BCAS/setEncryptionKey
+Signed-With: CENTRAL private key v2; keyDetails encrypted with CENTRAL SECRET v2 -> decrypted keyDetails = {keyVersion:v2, encryptionType:AES, keyType:KEK, key:<Base64>}
+Headers:
+Content-Type: application/json
+X-Signature: XkjLQlj85Xc0BmAV5UAmaAFa4Vm/v3T2Ob/GU/SeilMIDbxYgbjA0fZ1vwag/zKchSCpxUORaoGqSYH0Ri2OMf5y6IeeH9O8PxY5HjVRI0bR97BUu6uGVdq9kkYSGLrZ7nmMTtHjvRerKugYS2/V0w3X0q/4O3tvZEo75hcSGqy9rs2SRnfAn674RTdHGG9swlN99U+ZAZ1cgZ9vU52uRMLauQPTBsvpG7KszM5beuMSHNS0mtWkqMzqGa7qpUrFJ3nKm3c93KR/qdQg7uSSCx6aPxpjhq5GTsC+mBwLivoqyXp+uR5L2YyVlgSibBHtNjgUwIMh2GAwZSCylYwTOQ==
+X-Key-Version: v2
+X-Signing-Algorithm: SHA256withRSA
+X-Secret-Key-Version: v2
+Body:
+{
+  "serviceName" : "setEncryptionKey",
+  "requestIdentifire" : "bcasterminal",
+  "requestId" : "CEN-KEY-0003",
+  "keyDetails" : "v2LDj+kQV4DtHLKQaLQRmCnzcvbPjRvWUSpzcxc8v3Jzo0qwJvrsnuk2564pgcrYc1R2cByhLq+IO9ukb/5Auui5Lc7PlRwKX0uW06kxGg28I1xMjGW/0imBBUeFHNCu5NVA+2m+GGqn5gbeHiOmheuGHJFxPduLt2BI0msWFMmtcwwfFdsdnVh65Q=="
+}
+Expected-Status: 200
+Expected-Response: {"requestId":"CEN-KEY-0003","status":"SUCCESS","errorCode":"BCAS0001","errorMessage":""}
+Notes: Central rotates the KEK to v2 (signed with Central v2, encrypted with SECRET v2).
+Notes: Creates CENTRAL/NA/KEK/v2 + outbox row to VENDOR/VEN01 -> after SYNCED a mirror VENDOR/VEN01/KEK/v2 is created.
+
+---
+ID: E07
+Folder: E - Key rotation via setEncryptionKey
+Name: E07 setEncryptionKey - VENDOR pushes Ven_Public v2
+Method: POST
+URL: http://localhost:8083/BCAS/setEncryptionKey
+Signed-With: VENDOR private key v1; keyDetails encrypted with VENDOR SECRET v1 -> decrypted keyDetails = {keyVersion:v2, encryptionType:RSA, keyType:Ven_Public, key:<Base64>}
+Headers:
+Content-Type: application/json
+X-Signature: ONgQknuQ0vELMhmab58TyF2+KhdcVj1jY2k+kXMXQg4co5e1whlQIDsdP/Uv4pda374VOeFxgmcCsodf0cbO9O9Q4APWKr/LUE91Aki+AJxDUKBsjKBmOWgxTkEx9G7QSjdm7wZz8aXYpGKUJp0rrCzUm7yAlxMFnkz8qUH04VVtE/WymwgDC26Qkt32T5kYqcCssemhlNS2yC9dBQELGic72vXNtH33rzWXh+IyDriEjuN32DqdxAixwMczfPYnjXZZWCDAuXJTAspdYOZmDQ4rGvLLXdccWBBAQR5W/4tGQ7KyA/Ua7n4V5mzMHQf1qPVyWAEBa6IBRw66axtTbQ==
+X-Key-Version: v1
+X-Signing-Algorithm: SHA256withRSA
+X-Vendor-Code: VEN01
+X-Secret-Key-Version: v1
+Body:
+{
+  "serviceName" : "setEncryptionKey",
+  "requestIdentifire" : "bcasterminal",
+  "requestId" : "VEN-KEY-0001",
+  "keyDetails" : "yMzbtvxz9KuxjiQ+fuUgjYw25Otaka0/im8Zm9/voL2EAplcTLurNC8/Eowkw5dCDcjB8wcacOYYzwGekGsXoewV/W7NmtNJ8wRArv3bmJEo3ArYnBKzw7gXbWYcmdPfYqBEZU6FcYPpk2ydDTNJ3ulpYVVZKANFrE1Hx1+6zACfbc6YcMWDhlWbQaL07n8VMPXfRG31AEkSkRwK3ZC1lsdjMZYpImGiTDANlbkOyT6l8tByvKouDhb4KInTue1uKkdKDHSxZK7XP1LV5q9Pob/cKMlpjCVlrTa14D6hz6XRe4DyPpSFwKtt4Q8mUOcZBnFPfIAYzUK5ZJR4qaQEwEimFMItNHGGHWN31GcwlJvyKY2/0/KZio6elhlfB/DbhYchEI+M31G9cE05dHkIFnySjYuijMXFPkcQVtsmXGNE6MJEXjmPDN+kN+aHAgPG+F8S2LpMh4aBb0mqypBhoOn2+jBUVSBswukuZjX006u9kXxL+7La+5WK7gvO973/03+FOgK/nAX5FN2dyj8lkxaGKxAXlf5nYzExgdm01muWsKBK1t4KlGM3EHRVFU5vjTQn560qo3pNuWalQFH+XoAsOy9F0E38DTXALP5g1SUSeUhgrjTxwRJm1PrQVZBtNqNBAZUML4zBjKgSkYQ="
+}
+Expected-Status: 200
+Expected-Response: {"requestId":"VEN-KEY-0001","status":"SUCCESS","errorCode":"BCAS0001","errorMessage":""}
+Notes: Vendor VEN01 rotates its SIGNING key to v2 (signed with vendor v1, keyDetails encrypted with VENDOR SECRET v1).
+Notes: Creates VENDOR/VEN01/Ven_Public/v2 + key_sync_outbox row to CENTRAL (READY -> SYNCED via mock-central/set-encryption-key).
+
+---
+ID: E08
+Folder: E - Key rotation via setEncryptionKey
+Name: E08 syncDeviceHeartBeat
+Method: POST
+URL: http://localhost:8083/BCAS/syncDeviceHeartBeat
+Signed-With: VENDOR VEN01 private key v2; payload encrypted with secret v1
+Headers:
+Content-Type: application/json
+X-Signature: J1kwfBfE48/DFPsDOSeLN0Fz+DS0EsWTd0iQ3Mi+RYS3KSnQOF29UBvp8iQyQ/W5mXW0Zi49r5nck+yq/94e1J+Gsef08C/ICDBpXZz+gjYtPjcnpDM4KvuoL+6kQQIsqAZbdNlqmY6IAxFVP5V7OWlkbQdTB+pK3PDPOC2KE6HhfH2mY43uGiryJblQVDsBKk0uUwugFH+n4GTj/4kOaT1J3VOFhjYeeu/gEGEFJXRBl5MSLf+6lDbOh9YfanGVmQ54eLDuuuXTdB4C1LP6cVrrt68JTtxc2N6GNbgGx15tUivwaZg1LetN1P3EMiZYh4ma6opl5czPN8Y/7zTY8Q==
+X-Key-Version: v2
+X-Signing-Algorithm: SHA256withRSA
+X-Vendor-Code: VEN01
+X-Secret-Key-Version: v1
+Body:
+{
+  "vendorId" : "VEN01",
+  "requestIdentifire" : "bcasterminal",
+  "serviceName" : "syncDeviceHeartBeat",
+  "heartBeatDetails" : "7WPzt5nMYMr0I0LZbR5aYJjswB6aZMdvIf2KTNUCsBKOe3QsJjXoP5ZW7VShH/VXIbSw5Jt/dHhFoQ3NIXZwt4cWkrciPJLxdiv9TubN/Z3QKf7YsHSDWul22xgjF01EanBX2BnDbmqfo7PedtCbHgXfUuw4YouuCrjULaKePCBNCvN/n2jiR9KH/gOJm3Lf6Toeegh1Lgc0QkbIIWENzx0Xg0oiKAny1oRmMbL+teL2oiGkY0WecOYWjQdWgDX0wR1FDgOD82C7z8NU87MRvjlr+5BP5REoZTJuBbsTk9k+efk/W0AY4cwJFtM/hzwSkplS3aORH9B1aqQRcEDRz6ER5TC2/x+UP7YBBNixW55MFk6BntI6kCIWalm3QGVo3XDMcsK6mJMi1/YZK0c+lWmzdRcrbP9+kDnr8kFl4/K+wJRiyMmtrQfKCAY4eSSePsyRzjavfYNdBbdCLEMyTafNhPYSurqAq75DSvoFH0mVxfBIdoz4tU+o9Ps5Eqxb02/ZrQ2xDoMRk7vz2DRC+Fx/XzSEGIgOpXF474rRzGUVU4KBnQ3E1noglVpol6A="
+}
+Expected-Status: 200
+Expected-Response: {"status":"SUCCESS","errorCode":"","errorMessage":""}
+Notes: Vendor request signed with the NEW vendor private key v2 (X-Key-Version: v2). Accepted right after E07.
+
+---
+ID: E09
+Folder: E - Key rotation via setEncryptionKey
+Name: E09 setEncryptionKey - CENTRAL SECRET v2 AGAIN (idempotent re-push of E01)
+Method: POST
+URL: http://localhost:8083/BCAS/setEncryptionKey
+Signed-With: CENTRAL private key v1; keyDetails encrypted with CENTRAL SECRET v1 -> decrypted keyDetails = {keyVersion:v2, encryptionType:AES, keyType:SECRET, key:<Base64>} (identical to E01)
+Headers:
+Content-Type: application/json
+X-Signature: dTMYhw2rsZ1cX74W9x3UjuP/67aoet32/10AGj1Z3qr5JxmxamWySxgK/lzIh9Viy1S1Y4Dbkr+ra0V1LieE9HIShCsDzvQDmKoF3hcYwKNWj0IuCEmdeRlROU/xjIg3Xm7BdJ/UhXpHt3v9cbqNWiRqujoEueBoSef1wI11aLkMPE+a8ve774GqJjNfEu9+vhoQsK0uDyTZyuJif6MO+mNDFAM9zsNDhL9W7kwNjvrCZCrBiHgRFiCS5gDsmtqG/XtHWB/n9yFOpXAInCAFzrddFZAvIsw3MKyujRqog1oZ4aUQTea57D+9s1+bvs1DNyMYtgnHY5fDkvKIKYJt4w==
+X-Key-Version: v1
+X-Signing-Algorithm: SHA256withRSA
+X-Secret-Key-Version: v1
+Body:
+{
+  "serviceName" : "setEncryptionKey",
+  "requestIdentifire" : "bcasterminal",
+  "requestId" : "CEN-KEY-0001",
+  "keyDetails" : "ETxpnrvt2DzN1uSAToLDOLofWcGohLJjA3yNMYx05CL49eYBssFBGArANNyM/0FjMKsx5MlcDgxVNi/trnyfqccbUxTYhQp18n05U+68hPfBXdS2FccKGi7UnTA+FuGeUK8fHzjbiV/v4JvOv4Bh0X0yVxGrHFZiuqcBsGXWew4PE+hOJmgfHXOVHtx1Iw=="
+}
+Expected-Status: 200
+Expected-Response: {"requestId":"CEN-KEY-0001","status":"SUCCESS","errorCode":"BCAS0001","errorMessage":""}
+Notes: Same version + same material -> log 'Key already provisioned, treating as idempotent'. No new key_management / outbox rows.
+
+---
+ID: E10
+Folder: E - Key rotation via setEncryptionKey
+Name: E10 setEncryptionKey - CENTRAL pushes SECRET v2
+Method: POST
+URL: http://localhost:8083/BCAS/setEncryptionKey
+Signed-With: CENTRAL private key v1; keyDetails encrypted with CENTRAL SECRET v1 -> decrypted keyDetails = {keyVersion:v2, encryptionType:AES, keyType:SECRET, key:<Base64>}
+Headers:
+Content-Type: application/json
+X-Signature: KnbxwucQhYpw7xkMUYiTshwjm+VAbG6DiscJ3zM3ykUL+taaKM6goOpQ1woxbWzHORNTE659fMUvQCbzMmebF8zEWEayQwDoOXD8qgaqmgTnd4Mf+f/dfl9RIyHoH6UjYbl5JNToQhe/huTGr7xEBuJg4tYCI7ruReYSNCYjU/hN4SpnlVww3WvcM3p1L30vAxIPDlikhKxmg5TCZY0EbTAYziBiDqq/s0+/1TNQQ1iYLwSPDz6jzMpYvEuJ7lP7MqWcFZHc0n/X/VtEGTJypEWTsDQT5bBAh5UTSHxV9Q4w5zxSl4q/7g40q/3AROZ3cDcU+gUFyHSbWQzwfXHytw==
+X-Key-Version: v1
+X-Signing-Algorithm: SHA256withRSA
+X-Secret-Key-Version: v1
+Body:
+{
+  "serviceName" : "setEncryptionKey",
+  "requestIdentifire" : "bcasterminal",
+  "requestId" : "CEN-KEY-0004",
+  "keyDetails" : "c34rgTi/diQm0hnSsPeODU5l2I72mZlGA5kbXrcmW/ekGUbgN8suWBdnXPP01VQ+vrHsRrcyUmxGg9iXFoBIl1+jNd3HS6zE49uZ1tbTq9KdUQok7Qgb+vs+QXRAs9SJlixSxjDtKsIztCNtUTY3BiSwi3RJFxPl4q3Dkqf3srgVoPP+9rjLOFpjZIFTVw=="
+}
+Expected-Status: 400
+Expected-Response: {"status":"FAILURE","errorCode":"BCAS0119","errorMessage":"Key version v2 already exists with conflicting key data."}
+Notes: CONFLICT: same version v2 but DIFFERENT key material -> rejected, nothing stored.
+
+---
+ID: E11
+Folder: E - Key rotation via setEncryptionKey
+Name: E11 setEncryptionKey - VENDOR pushes SECRET v7
+Method: POST
+URL: http://localhost:8083/BCAS/setEncryptionKey
+Signed-With: VENDOR private key v1; keyDetails encrypted with VENDOR SECRET v1 -> decrypted keyDetails = {keyVersion:v7, encryptionType:AES, keyType:SECRET, key:<Base64>}
+Headers:
+Content-Type: application/json
+X-Signature: coUZzEiBQvpLj7boxkuOVyUKXVvUKXhi8dqA+wPXYbA6BTwLm1b9sLVi0lRnGe15lCepAqojp3uzBm62pygijct1SxIHVylvmMBnbhRcC3YPvM/quAkr1dq/uQA7tRXXDwvv2LrrjISycXFd6EkKbqb2MbyclReYN/gAb353hg7SOaGZUFODCBPom0/SBEi93y0U4IiYpHoWbbremdAayDJ0hVzB56hkLn4gFMw/LrQlk3dd3u3bZd4NiXbWVwPJvsc3wBjVBn5H5o/mvNk56+ebJKZbkXefPQy7nLUMNssSJ/IwuBzM/b8gg9NHtX+ynJhLk1IZUlvWDAvchUgoWQ==
+X-Key-Version: v1
+X-Signing-Algorithm: SHA256withRSA
+X-Vendor-Code: VEN01
+X-Secret-Key-Version: v1
+Body:
+{
+  "serviceName" : "setEncryptionKey",
+  "requestIdentifire" : "bcasterminal",
+  "requestId" : "VEN-KEY-0002",
+  "keyDetails" : "+hJenGwBGzTGp7POXpnwjaH4536DrDrRBtb942naMnpz++aHhOWOijTth0kncYIy6WTDcgpi25PCWpg9rDqS+GdLuY/fZMD1zgiS3fi2GWb9LPtcU8nR+IYGewAnqEhz8kKDFVXx2zCR4ddivROfSvr5UyBgd/GdK0N6M7DjUMIBB2fpgFqP//32OPMFMQ=="
+}
+Expected-Status: 400
+Expected-Response: {"status":"FAILURE","errorCode":"BCAS0100","errorMessage":"Vendor source is only permitted to push PUBLIC keys"}
+Notes: Vendor tries to push a SECRET. Only Ven_Public is allowed from a vendor -> rejected, nothing stored.
+
+---
+ID: E12
+Folder: E - Key rotation via setEncryptionKey
+Name: E12 setEncryptionKey - CENTRAL pushes SECRET v8
+Method: POST
+URL: http://localhost:8083/BCAS/setEncryptionKey
+Signed-With: CENTRAL private key v1; keyDetails encrypted with CENTRAL SECRET v1 -> decrypted keyDetails = {keyVersion:v8, encryptionType:AES, keyType:SECRET, key:<Base64>}
+Headers:
+Content-Type: application/json
+X-Signature: XbfDDRt0v+9SlufRpuBW3LjFuloLfu0UX64BgWoYv968p0Mu6PtK6AOE/u53zRtMw06suu8gon4Aa2S0FfXgaw5G93fR5vRwRLPVpMATRDO2IM9gcdW4/+4mAw+GYH4j1e3XIT2H87l4yKpRFP5DB3dBtj1hEOq9x4J91C7cab2XfIicmkH7y9uXWnem75K3Ns6a9zshNB3+ACwGB2JJhHr+/37QJKcUGjOw1KWcl6l6xTSfiW4NXBeQZOeZqUXyVf7qGuFgdkaxbWYSPzJigr6X2mGQvTynWwuE3fC6DVBKvCY0VrjsvJrb4ROTo4aBbjQ7elNoHjasGsOEbL4QVQ==
+X-Key-Version: v1
+X-Signing-Algorithm: SHA256withRSA
+X-Secret-Key-Version: v1
+Body:
+{
+  "serviceName" : "setEncryptionKey",
+  "requestIdentifire" : "bcasterminal",
+  "requestId" : "CEN-KEY-0005",
+  "keyDetails" : "1deksMbKw7N6tQwEDLmqADoynKFpMPgTg84FCXTphOp2UYakKCdjkvFeL9MDkL741tjGJlaxR6EvIZiDNLDU2TjH5bn6rr4WCzZLI4jCYon6jlwyvQde8m0gUO3+v9RP7X+I1t3dltwFIkab/ec98TpyJr72hIJuZpluEy5MUs+odnWH8dTj/oJ8caX38Q=="
+}
+Expected-Status: 400
+Expected-Response: {"status":"FAILURE","errorCode":"BCAS0120","errorMessage":"Unable to decrypt key details. Please verify the encryption payload and credentials."}
+Notes: keyDetails encrypted with a random key, but X-Secret-Key-Version says v1 -> AES-GCM tag check fails.
+
+---
+ID: E13
+Folder: E - Key rotation via setEncryptionKey
+Name: E13 setEncryptionKey - CENTRAL pushes SECRET v8
+Method: POST
+URL: http://localhost:8083/BCAS/setEncryptionKey
+Signed-With: CENTRAL private key v1; keyDetails encrypted with CENTRAL SECRET v9 -> decrypted keyDetails = {keyVersion:v8, encryptionType:AES, keyType:SECRET, key:<Base64>}
+Headers:
+Content-Type: application/json
+X-Signature: VosI4qgvJh7zw2aNZ1qkDfPy8McOcONoCfbVbVZkKJ2hnsRfDlH2pYxuALX98Bm/a3n0OB1YcFFuOWkBzOWY1ygfe0mFHFQOAgE7/GYYAy9KWGwXXSKwJ8AQ90XEiXmfQ0QMXiwGi3pA2IA5QPjBU51XQ/HQh7eWw5IF38aNo6TGEJHPRf4EiMdUc2TJb36yRnkSV/bG2+NApDRebJOESNM/lb0nqJK27yUQBxEwp0X9jk+a3VjWVAOestswA7Nzfh8XXWGqxz2jufAsFyipBNxAaliBwrRObNtRCp5x8fBo7YPq/eh5wLZK0v7YIUXGYKupjCszheY7aC5x9mlcpw==
+X-Key-Version: v1
+X-Signing-Algorithm: SHA256withRSA
+X-Secret-Key-Version: v9
+Body:
+{
+  "serviceName" : "setEncryptionKey",
+  "requestIdentifire" : "bcasterminal",
+  "requestId" : "CEN-KEY-0006",
+  "keyDetails" : "Abz/hjZoV+NUh9AxYUwTC3j0CQAkagF4cvyV5JUYFWxEdmarLgsD0JSZjyS/PH2XMgfqniQdjdalEvXiLocLO4bGM84dVB2DL/1iLS8XSKK2SFYaeXjnBgM8VKpQysrwqu6m2U5zhct+41eLOe2Bix8200it195WKr6RVTQ3tm7pNd+PO8P07R0P1ZS+6w=="
+}
+Expected-Status: 409
+Expected-Response: {"status":"FAILURE","errorCode":"BCAS0118","errorMessage":"Required transport encryption key is not provisioned. Please sync the key and retry."}
+Notes: X-Secret-Key-Version v9 does not exist for CENTRAL -> KeyNotProvisionedException.
+
+---
+ID: E14
+Folder: E - Key rotation via setEncryptionKey
+Name: E14 setEncryptionKey - CENTRAL pushes SECRET v8
+Method: POST
+URL: http://localhost:8083/BCAS/setEncryptionKey
+Signed-With: CENTRAL private key v5; keyDetails encrypted with CENTRAL SECRET v1 -> decrypted keyDetails = {keyVersion:v8, encryptionType:AES, keyType:SECRET, key:<Base64>}
+Headers:
+Content-Type: application/json
+X-Signature: NvjB6tMa4XY2DHjucsLJd6VSuHS8Xfmxee6QEeK4JuTWt9TtH/EXrmb7111IQ4ou9h9Dz4g6TsivCoWehC7PpWCQ5C0HKUEsLqaIpdm+43XR2kta5j3cClvBGtwbKJmV0tWoTpiZx9blKCQ3I2HC9uuggQH4mdcOGTVv7Pa6gJKxXmQs3SgFT9wUbH9Ex6TAFtraHZA313zLTo/mDZg4cuDH6xNOPZvxEgxkEsBYvwfMJqSjuyM3snHF89cGhqE/MnU1sx4zEQFBzf9TYY/hgDlSrwQfXQGPpVsJPHwiXbjWKNptLhbjrfYZ935o5UlhRvQYrR9AozpBxrRq9n4dkA==
+X-Key-Version: v5
+X-Signing-Algorithm: SHA256withRSA
+X-Secret-Key-Version: v1
+Body:
+{
+  "serviceName" : "setEncryptionKey",
+  "requestIdentifire" : "bcasterminal",
+  "requestId" : "CEN-KEY-0007",
+  "keyDetails" : "8183tjDUsWARTLmi4MIoMnBxAvPttBJpfpVphOAbojsIcg0a6/iSpaUvduogvloK5ey85xiD3oZILnZVzuh5pHUhTRW41KhjXWSg3QVHStnE0MKqKECrifUvscckRG3oHv5DTkhJkRRW9cBUYPoFU+UDcc8KA5+PcO0xI7ueHzoxrXyluzlMhcnCkuNTcw=="
+}
+Expected-Status: 401
+Expected-Response: {"timestamp":"<now>","status":401,"error":"Unauthorized","path":"/BCAS/setEncryptionKey"}
+Notes: Signed with Central key v1 but X-Key-Version says v5 (not provisioned) -> 401, nothing stored.
+
+---
+ID: F01
+Folder: F - Local server key rotation (addKey)
+Name: F01 addKey - LOCAL_SERVER Loc_Private v2
+Method: POST
+URL: http://localhost:8083/BCAS/addKey
+Signed-With: none (addKey is not signature-protected)
+Headers:
+Content-Type: application/json
+Body:
+{
+  "source" : "LOCAL_SERVER",
+  "keyVersion" : "v2",
+  "algorithm" : "RSA",
+  "keyType" : "Loc_Private",
+  "keyValue" : "MIIEvgIBADANBgkqhkiG9w0BAQEFAASCBKgwggSkAgEAAoIBAQDEABPsZHxLRilMLo2lA+YaSh3MuSnNk5n95swIF3Azgr5EXkU7z/7wLa8OrZVb4+c2JgcTr+56jQiui8A+7LuAZ+mFs3EUzL8qDwD7mMlvCpHh93DE8DLXO/tcT/AfiybZcTJAYgBB3IDObr7W8PdISqNR+bmYIRiAcpDnM1XJfff/LNEp06Xu0sqbo/CzOq0N610fRIrHBQWC7+AzUzmUCpGEG4gJEW12z6bSVbnb019HgvSChWgqqGWIwSFCRRJ0i7vvtNNBeOsikD949c5MLFEslr/oGrHsSvc5VCZOg3LrUy/F/qgWzLESa8fJdWZEVmdfYO4q6aVuWioGMyVJAgMBAAECggEAHARG1MuoWLo2vQUKikP8aFWf3Nu69f/bS0fqcl2nVDWkLPGsw9f/gSWGmHqHlxMEweC9sjq7xBjU3N5tJJGCW+B+qPX1fBuoV8K9STmV0aGZKMvN+ti667lPPOrQUDH746kincFkeAWlA90gumjHcDX7EoS32t8gOXwm6mWUJbDz74Q94MDWttO8RsANHJOOoYtroJeDv8LWO2uPRf76nonvl799v9ce3imr8HObsRtHuYI6O3ydq9PghZ3BfY/aFge6xxXIZsHKW4JObzE7L/Ovci7OifQAxabwgO+v8aDqUV/OmKLW3wZDuXWw7PfvM28LlO+5nNaUNV7Fw85ZgQKBgQDiAO+XzYXxWWt1sUR4VSpSBEYnfaV0w8pwlDxmM3f2+7NrU1nEU2LNy5SxQ7LcR11kz/hI3wv7Mkr0cDCuRh7/9H1EQGnE4PdQLYQX8KcAQDoj/w68T2ALtOsvAmBmPzMnMAJ0hIBforjO3+uIkZJ0D12BsTBxB1XxBxsbJ3gTDQKBgQDeA7MhLR4PwX9LcnPqI+TDZaB6KtOnaZR87qbxGltaRgQgPeYfjAMLhWUYQlnz9/WgtAuNUDZ/UmSJikq8IX7XGCn9uqVb3J7elWJ0ccypuVb5pIGnicswjiw9LYviIMeNeQQ3av2//Fqj5ipD9IdzUTjCl8zW3Z1Lk/szhvP8LQKBgHeOQTDP01R6lkM7VFpHy0x54FbRu+5KCNSHRnBWN9cbDa3v+OPHrNPrJyyjAIJQ6lIDRnfeLmtjDo3Cr63xgEKspnuti4ZP7+SlP2SetOmIEHmsWrI5Vzi6K1PB8RcFxdysJBBZa8OrxBIEGIg1YgEtg6yw/Ew+sjMALFGwDnAdAoGBANGsYNJmT8vFjLjuYLayK2y2X/bA1592QPw0T4nIwJnjIiZpDxqgGogY9T8R+u5EMcASCg7twGpCoByddLN0VtxBP/cW/PBizc+c+ZzLlOR927xtNt3JbxJuUy18BG4NUykzL14/N2LHq7q6txPyrrGj9Z0hzBzos5MbMNSbEXYJAoGBALuUun+Ekhqwhxk9b6jMgFL8mqao3FYm8AK3QyxcA2E8YdSjKhF4xVNdnwgE20QAmID5ZWEW217XD61C3yB+UoRw1zOMrTL7NZZeJkWghDY0ngHaXqu1/ZBDjP4Q7deKl6OSdn0Y1MMf/EjsXOzd8YC7Z7yN2worH1uc6cpGI5M7"
+}
+Expected-Status: 200
+Expected-Response: {"status":"SUCCESS","errorCode":"BCAS0001","errorMessage":""}
+Notes: Local PRIVATE key v2. Evicts the cached signing key. Outbound calls KEEP signing with v1 until Loc_Public v2 is SYNCED
+Notes: (SignedRestClient uses the private key whose PUBLIC half was last synced to that destination).
+
+---
+ID: F02
+Folder: F - Local server key rotation (addKey)
+Name: F02 addKey - LOCAL_SERVER Loc_Public v2
+Method: POST
+URL: http://localhost:8083/BCAS/addKey
+Signed-With: none (addKey is not signature-protected)
+Headers:
+Content-Type: application/json
+Body:
+{
+  "source" : "LOCAL_SERVER",
+  "keyVersion" : "v2",
+  "algorithm" : "RSA",
+  "keyType" : "Loc_Public",
+  "keyValue" : "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAxAAT7GR8S0YpTC6NpQPmGkodzLkpzZOZ/ebMCBdwM4K+RF5FO8/+8C2vDq2VW+PnNiYHE6/ueo0IrovAPuy7gGfphbNxFMy/Kg8A+5jJbwqR4fdwxPAy1zv7XE/wH4sm2XEyQGIAQdyAzm6+1vD3SEqjUfm5mCEYgHKQ5zNVyX33/yzRKdOl7tLKm6PwszqtDetdH0SKxwUFgu/gM1M5lAqRhBuICRFtds+m0lW529NfR4L0goVoKqhliMEhQkUSdIu777TTQXjrIpA/ePXOTCxRLJa/6Bqx7Er3OVQmToNy61Mvxf6oFsyxEmvHyXVmRFZnX2DuKumlbloqBjMlSQIDAQAB"
+}
+Expected-Status: 200
+Expected-Response: {"status":"SUCCESS","errorCode":"BCAS0001","errorMessage":""}
+Notes: Local PUBLIC key v2 -> 2 new key_sync_outbox rows (CENTRAL, VENDOR/VEN01) READY -> SYNCED by KeySyncScheduler.
+Notes: After SYNCED, outbound requests use X-Key-Version: v2 (see SignedRestClient 'POST ... keyVersion=v2' log line).
+
+---
+ID: F03
+Folder: F - Local server key rotation (addKey)
+Name: F03 syncDeviceHeartBeat
+Method: POST
+URL: http://localhost:8083/BCAS/syncDeviceHeartBeat
+Signed-With: VENDOR VEN01 private key v2; payload encrypted with secret v1
+Headers:
+Content-Type: application/json
+X-Signature: eVh+ELYs1G9FX3LMuMA9fuqFnZAu5e8FJ7/a07d3WsW2cRxgoLkg/x54Yk+eUReBcPeLffD5A7/Y/T+MqOfNXsVbUllFTUF7sxOjO5kXAOfuhtQp6N7Nd6OgoT7jtrbwbNNJLmlkHZ510qdZzDJZJnWuybjhz6klCAJksNUt+ss4f4+8P2uJPJr0wm9l2z1rpmyH7jkQBpchgZundRfGZsulLPACiRgnEThovPfLUK84gHqeeoKu6B7DS4KR3/UaRoYYH0o4cyXBxnxYJkzXtXmnpRKec+lAKkkQ+14xCbDs1Nw8jrNIbm7Eq9XcrhPeL9aJHElvDceatCnvtlA5Ig==
+X-Key-Version: v2
+X-Signing-Algorithm: SHA256withRSA
+X-Vendor-Code: VEN01
+X-Secret-Key-Version: v1
+Body:
+{
+  "vendorId" : "VEN01",
+  "requestIdentifire" : "bcasterminal",
+  "serviceName" : "syncDeviceHeartBeat",
+  "heartBeatDetails" : "m/NMvfzKJt2ujcdhP6qeCcSRhttPKoHcvlWVIxswP1JUB+VLrGdf/TMrprnFZFJOpCCPkR6N68eK115n0KWm5d+X0JcxO7rBZJHjuNtyMkZGyH5XNtpEkbLBXEifGEy9w8CRjXHTVOMKekn54Wd90H5mlDTq3PogKFjMihSPXu4yAnM7s5KRFg/Cto1OfQVE8Uq47LpUigIWf9Xj6uwKlvtfugZVIwA+F7Zi+5xrSTJQOscOOR9ICF8FGm5PvXhxofbnHkYNakcrrfaQsjrERXBygouh2ctmXZryC9REuwvE8sf0g8iK7sPGUW7HzA4S+Qp8u+tX/qECcWAWDyCRDOLGRxkgsQukfM70S/yVAuSyKKByExmCDwytl6MwEk09z1Cfri4C1WO38O4FJ5HyC2ZFXtb8YH/kAQAl18Yp1I+MoKt+M9fQMHzyyakSXZykds2P/NIM5yaexkZWe98o94HXyHUjnSHfb8a35cGFOT9BuYBLkxJv//F5jGBY3ocWk08ns0Vudgpfi0XN5SbmaBko9Z2/cbh7iD4ffFvZRvjefOSccAfui3vnmb159RtW7A=="
+}
+Expected-Status: 200
+Expected-Response: {"status":"SUCCESS","errorCode":"","errorMessage":""}
+Notes: Send after F02's rows are SYNCED. The heartbeat forwarded to mock-central must be signed with local key v2:
+Notes: heartbeat.log -> 'POST .../mock-central/device-heartbeat destination=CENTRAL keyVersion=v2' and '[MOCK ...] signatureValid=true'.
+
+---
+ID: G01
+Folder: G - Destination key gating
+Name: G01 addKey - VENDOR SECRET v3
+Method: POST
+URL: http://localhost:8083/BCAS/addKey
+Signed-With: none (addKey is not signature-protected)
+Headers:
+Content-Type: application/json
+Body:
+{
+  "source" : "VENDOR",
+  "vendorCode" : "VEN01",
+  "keyVersion" : "v3",
+  "algorithm" : "AES",
+  "keyType" : "SECRET",
+  "keyValue" : "7ssrPGLNdpQOeOOOeWoKbb6HLEKYef410i/HFblp17M="
+}
+Expected-Status: 200
+Expected-Response: {"status":"SUCCESS","errorCode":"BCAS0001","errorMessage":""}
+Notes: A vendor SECRET v3 that has NOT been synced to Central (addKey creates no key_sync_outbox row for vendor keys).
+
+---
+ID: G02
+Folder: G - Destination key gating
+Name: G02 syncDeviceAccessLogs
+Method: POST
+URL: http://localhost:8083/BCAS/syncDeviceAccessLogs
+Signed-With: VENDOR VEN01 private key v1; payload encrypted with secret v3
+Headers:
+Content-Type: application/json
+X-Signature: ngIcbOuetr0CuEs+EzuxZjg1UWQoJ3J3Gq3j1ZpCJ+YDEwTj6FFeu1WSHqkQ33Iq2A2fyTYEVt8Jbh+0x9v9L5wkuVrTQkyPe3+lmnAOpf5ggu9iMCJmJVhxqjC4fngv4FFpROIMGDtEZ+Y2K45+gXJAhsOJ1ubM3A2SMerezDwpZ2ykYMbRBy6welQF63tL8tdMTiW34NC8j0cjBg4OQSUmsrAueGWMx7grWp4RGAzUoVMD6XvretkYP37Pstz6BnViDSzdou0Tj6LLynG5rH3SY2LMA/9TDNiqEftVXmqfY4Qs57yG7yPtk2Bj/SDK3LrDb8fBH4YtbMDVJp+pIg==
+X-Key-Version: v1
+X-Signing-Algorithm: SHA256withRSA
+X-Vendor-Code: VEN01
+X-Secret-Key-Version: v3
+Body:
+{
+  "vendorId" : "VEN01",
+  "requestId" : "AL-REQ-0003",
+  "requestIdentifire" : "bcasterminal",
+  "serviceName" : "syncDeviceAccessLogs",
+  "logs" : "/7AJq126RfUd41iGkifioVum8bFv7MvHnYS1LTqM7X98AzCr9VBw/r8Mpvd+ZjtgeOpJEiqBrM0mjJplgtSbhVTWpA/1BT6mjqXzi5AdztH+4CPiB7OfVU911IhJYqfnNLmmSVqPlierO+gW6My1cOusJwwaMgxK18Ne6fDYWkvf0iq7tqmW8uU1m+x42xpKKaJhEJoXwNfKucp77H1EBKE/nL/OvMB9vm1dTwawBYr2hJOG6WpWbsmnEqRVV0obG1Ugv2qcsDPj5XF6HAZqUDfEO9QDFIW6VpApWDwdLVnoRnUIFfc8UXd+AMnTqGlvP/cpV8SUZHuUZuK6yc9p44Y7/HTaMZu0bqopdE1o1QrMfMZDEIpWmKJdPMn8MjDOL6Iiz0rljuz7yE6tuGQoh+gcHSpdMdjOhlO7OlPAWB8zl511APLVhofqSbdma1/uYAtSUW+YbEakPvPpNFly+gdUmY4Lda5b/omSVeQifn0eW9PQUILjBNMmzQwL3pL9QYPg7uOlR0teq+UILBtASCiUpuVAGVUkdiiWA5fe45Y5pOoLi/x/GVOUaT+fu5KqtiXLILzQca0feEl7BXya62K9jY6k7lBwWaaWx59hCvr0ajtn9K317k1HXoODo+UID2ouvgVeYrB0p7p74A5a43l1/rsUBQ1n68eQPSm1tvMwZ7wuOHt/l//Xj/OyIn9dKMtg6DN+NgTKmuhM8V2OtAwl0UR55hI5T2QHiv4TcTsvIK+q27hacFZ+JLx2XaYb+khkaRx76H/lFT6bF/gzEQ=="
+}
+Expected-Status: 200
+Expected-Response: {"requestId":"AL-REQ-0003","status":"SUCCESS","errorCode":"","errorMessage":""}
+Notes: Accepted and saved (RECEIVED), but AccessLogSyncScheduler logs every tick:
+Notes: 'Deferring SyncId=.. key version=v3 not yet synced to CENTRAL' and the row stays RECEIVED (not FAILED).
+Notes: Then run the G02 SQL from the guide (marks vendor SECRET v3 as SYNCED to CENTRAL) -> next tick it is PROCESSED.
+
+---
+ID: H01
+Folder: H - Mock failure modes (restart needed)
+Name: H01 syncDeviceAccessLogs
+Method: POST
+URL: http://localhost:8083/BCAS/syncDeviceAccessLogs
+Signed-With: VENDOR VEN01 private key v1; payload encrypted with secret v1
+Headers:
+Content-Type: application/json
+X-Signature: U8tLgNMvZDxURZs3O/6ZajvKYLZ2lhA4SWHDgMiMYlToO1QI/uPpy5JN0b0ynWw4Y1VzJPzOvxYHWCsKMYbQGYVDnv76g4L8o8/pKhgxsabJfqXSNC4i1QX1zuEd4aKBtF5boDvOMA5T+Nu7+b35t/81dopvUEM9Ui3YGFbkbstFuJwUa/t8W/TMUyEs64tsNwNnpgOWBvjhifmhGInyUwFb1YVpclg6DblUnLVdxsUKS8AXzgf3gIL355jWjMIIaDCXJnKQCSxVxhbcrfHSSsYk0EDgaiS4vW0o5ilzJk9m0vtDIQmB75LHRmiV1CpI+3XLOnXZXd/ZpjnA7Qn9qQ==
+X-Key-Version: v1
+X-Signing-Algorithm: SHA256withRSA
+X-Vendor-Code: VEN01
+X-Secret-Key-Version: v1
+Body:
+{
+  "vendorId" : "VEN01",
+  "requestId" : "AL-REQ-0101",
+  "requestIdentifire" : "bcasterminal",
+  "serviceName" : "syncDeviceAccessLogs",
+  "logs" : "I86iYtrxS8gMSsfG+kagxzvJYNu6+WFPC8rwM1+S83K8t0ZEE2pFPK2LX8MH9sUZViefN0LZanYVj57cAUtjdVGCLVFeFZczX6H77pQeIJahBE2MaZ0slyvsVM+7zNdcK2Ef1YmnFC6xwtzNQ+iwXOXGdKrFRBVqZ2MTABgoHnuewI+mgKAvQTpyRI63xzPwiHNTbX3E+n0BuglqMGJZw1f4sp7pGqVRtQFTzucImmeybKxEf4Cr896JR+y+Vb/Zy5xaW7v5RXSMeF95sg+5ZiJ2suGzLGrkrcUaOMZckISeQojhp9g2foWFyVf5QJk0GI9zUp8Zz3pPoYNV9NewKFXsVS4Gx+nZPXqRDYVGMWhHUJzcHEbEkEnYfs/OZSMC0RINh+kitgVIuUhFVKNQrRxP5/4lb6aO5WXyZvpj3ZX94GjwRwPUW61yBYtmxMVoyHe5W0+0xwi3crvy4xxh0MkVqmYuIxi9Qrebij8n6Av1iwLZrvReO7mwzqMdy4JO/cQT3633j9i299VZTaibyaAbETcqGGX2Pd23H1OTIVz0ALWVt89Vrn6j//HtmMXGQ4UFLeWQAYGoZh2xQlmPShp8mpSI2fUL9XEaro9s+WuEesKE30bjfskaQh1SIR5ds7lXXQ/6rk+3EFP6qhILi9MK4cG6+Cq+pG/OwNH/ucjc2OvAbLJFJOK3oqE6bPpWVhHsXZ4ZRxeOp8432T4cSdfjuyst0gI9wA5KdyBnsJTVF7fUPgov8yjIyhDBUjNBMnuZvCnT2r2YWmiSNidzxQ=="
+}
+Expected-Status: 200
+Expected-Response: {"requestId":"AL-REQ-0101","status":"SUCCESS","errorCode":"","errorMessage":""}
+Notes: Run with mock.central.mode=500 -> outbox rows FAILED(2) every tick, inbox stays RECEIVED(1), run aborts ('Central server unavailable').
+Notes: Run with mock.central.mode=FAILED -> inbox FAILED(4) + outbox FAILED, retried in the FAILED phase every tick.
+Notes: Switch back to SUCCESS and restart -> next tick inbox PROCESSED(3).
+
+---
+ID: H02
+Folder: H - Mock failure modes (restart needed)
+Name: H02 syncDeviceAlerts
+Method: POST
+URL: http://localhost:8083/BCAS/syncDeviceAlerts
+Signed-With: VENDOR VEN01 private key v1; payload encrypted with secret v1
+Headers:
+Content-Type: application/json
+X-Signature: Hnc+6kyCh5OvGXfnUdmx/nFOh32QzVlEPVv03624/48Yd9Qm4huAPuPNZHKTB/wr1irQhK6swleHduhHMXy7wfBja4/apaC//IEQsF2Sx7V/A9O5XN80NYl01kLKWy6Cxlvy8Z4wQhbLwZubAn3mxCkgyBYTgmHNiBn5GUOY+CGMlvhfVTIFFFnT+iA6XmdL0vxM5HaXSvmmGcb3XoHRKBmgBPPbWIeaEWvO6mDWZOuYUIxeku2s36sbuZ0kOaQvrs1yZsQLmZafc+i2s/fg0M/qyDKGpjLjbcFY3GODCvNOw2ulzCebEgYF6jG8fvV3MQS4JqYonM9wF3B/GlOMlQ==
+X-Key-Version: v1
+X-Signing-Algorithm: SHA256withRSA
+X-Vendor-Code: VEN01
+X-Secret-Key-Version: v1
+Body:
+{
+  "vendorId" : "VEN01",
+  "requestIdentifire" : "bcasterminal",
+  "serviceName" : "syncDeviceAlerts",
+  "transactionId" : "SA-TXN-0101",
+  "eventDetails" : "XIVRup8CduvF9aOfEMuesNoompbwe5Jxe/FeGT/ZLZXaBpl55J2FWXsHXK/8cd8tgi/A74lPdE222p68uazVFjZNX4goh5QAeEUDqlFlUGIZ86/HgywqkbMOIyvnB0K6yj5guOBKuzZ1bXpi11j1AR/cwPJchgep79UNrqNb/tWeJGFlu4u6p+R1gUiSdx0I9PmvJpy3CVI4xVrNFg9XRg3NOw6B0iDDwkGJFgHMgA+F6ndDs1l0a++Rkpy0FaFGFDxA26Ws853pBvNmkXZOsdIv+2bqlgCftOMY/uPZwXh8igLZfp99aaOkRS0CwR3a1dsfZfxkO/kBR6tm+HxsFHPBB/ElwxssYNjVoMUkZNV9AUJ9LNa+8o2d9fAa3slCUmESH7nKrx8F5v4MWem9cNF7EYRS1of1"
+}
+Expected-Status: 200
+Expected-Response: {"transactionId":"SA-TXN-0101","status":"SUCCESS","errorCode":"","errorMessage":""}
+Notes: Same as H01 for the alert flow (mock.central.mode=400 -> 4xx = permanent failure, inbox FAILED(4)).
+
+---
+ID: H03
+Folder: H - Mock failure modes (restart needed)
+Name: H03 setBulkAEPData
+Method: POST
+URL: http://localhost:8083/BCAS/setBulkAEPData
+Signed-With: CENTRAL private key v1; payload encrypted with Central SECRET v1
+Headers:
+Content-Type: application/json
+X-Signature: I/tfvFHXg2TJb7zDEplCjFcwUbnq2OoUmMbG1iU8rh9xtlHIkUk6SnX6+0xYUbSQwsT3OP/8Ki8BYj9MNzll9V5oMYtEj562NtKLWBBIKrM9sdrFmaM7cq2hXUTtMkPOT7swcMFC1alzdhaLmdC7UPApL53yFNq6MZUffkIGHjGkcXN6GP9rCGgYPXmPWKcqw00SG4h4hOC9ScbSNxHbB8Fjq+viipHD3Kv7JqfkhgBmKynU+vXNYmjF54ZaRUakIEgh2CTLIEtGpZmep1C3SUIgS5AmLgAsAufeUJOcKPwBCh9onlb+PQQznEOst5leD6ugSacqVAyo93xGWzo7vw==
+X-Key-Version: v1
+X-Signing-Algorithm: SHA256withRSA
+X-Secret-Key-Version: v1
+Body:
+{
+  "vendorId" : "VEN01",
+  "requestId" : "AEP-REQ-0101",
+  "recordCount" : 2,
+  "aepList" : "1To84++E66au8gzh8hfR9lDeusskRRjVlqUqAzI7eXCnQzP0fbO3UKYxXL95sMnx7CtTqpgYqAUJoXsqZKZNZCXiquVfmv5lQennTV3t8DJ3JvC50XLhryrwcwDzzTFxpnHOQmwiMY0R6uUxKxNn1HCNLKvAEbSm+VwcBTBX4DpzssGC0HVYGwGzRLSWFMZbVh3mNTcx+t9bMKPL6JeaHR7EaiKbFUbzjJHUCvvy4yFYSG3w7oENQzqrDRCPLXRXyMCBpjT1ahLr1OxJbFBzeJOZCrR77jEG5ao6E36Q+BsnxZ+MekyoBANEdU11Q5H8KppGgjE1IyA+odtK2+B4/OA+nlaM+Y8EEacQomhOO0KUagBg0bMb3M5F3BPLlh1OS6dt5p1jo9nvEvPgM85ydCcl3zey8DgGwbOFgNFwdGNiSWT4B4WJB9xH5tBokQpMwM+Imbgr9C+YniU6v9G7qT7EBBPVHM6EQiHTkRqvJNCuvNUDvHuqkzf56l6JKvAynCsgcvcRtrqaZctaIdOGlIKDKa4YM6tirbFsYQ+lBsKYagPzq6M9DVur0jFZj3UzCjr7pIPkpbjCV9+3GsKR00wANlsahF/HecipwS5iBphB/D2uROwB96xFt2R8MWP/vI8xav1mrBDsLdRIDxh8IcmRQ+2SE1kK//gxp9I5jlZZ9gQ3j6uWqft2PuB1sSnf1mAEl8jB43FupSCskyoT0879Wp7f4OSx43L75h3/j1+04nkdwmhuw/aNIo+u/YoB+MCrFyPgRjVvdDwIXB/tT1W1qc44PzCL6QJkZvOIX12syEe3rIPnkBq9ZkaMpB0ek4WzaBEoPy1sElp1NDFKlvyYlbuJqExoid5sKZLPqbf6CfJZQcWfNlyFlu0Z3HmXLTkBmYzbUfMVtmnaHtyYOF8Eij317loBVW7k6IX4QSIlmeAB9BJlCMEfT6o4EnRx9vmDUJK+jlnmMD0="
+}
+Expected-Status: 200
+Expected-Response: {"requestId":"AEP-REQ-0101","status":"SUCCESS","errorCode":"BCAS0001","errorMessage":""}
+Notes: Run with mock.device.mode=500 -> sync_outbox_device FAILED(3), inbox stays RECEIVED(1), run aborts ('Device unavailable').
+Notes: mock.device.mode=FAILED -> inbox FAILED(4) and sync_outbox_device FAILED(3).
+
+---
+ID: H04
+Folder: H - Mock failure modes (restart needed)
+Name: H04 addKey - LOCAL_SERVER Loc_Private v3
+Method: POST
+URL: http://localhost:8083/BCAS/addKey
+Signed-With: none (addKey is not signature-protected)
+Headers:
+Content-Type: application/json
+Body:
+{
+  "source" : "LOCAL_SERVER",
+  "keyVersion" : "v3",
+  "algorithm" : "RSA",
+  "keyType" : "Loc_Private",
+  "keyValue" : "MIIEuwIBADANBgkqhkiG9w0BAQEFAASCBKUwggShAgEAAoIBAQCjVjYP2dvKBC/NzpHtpgrQ2fYevUO/6jlrfVrpY1okjWrt0Kx9nMZGz2hgGRLauBwlPN1hucMyQcImCp1TE1GxVU2DS3567dpBxbWx/pdSsPTf2WSPS9wUwtz0IJiTx4jjHr/wMHk54IbwPOJIC/AS0kSxoLx3PJTVwSZoqhQcnCKjLpoGKSY2Gaz3W3Pt2qXaojUsQnBPfvWkhGfEVitcq43pKi1iFr5wrsTkEW8zothXn3dPCcLLczwAhcAA2PLqPhrpmT83VpmjVtyWypAjQgiKY0tjjAVd52np+N1aARaFaUpcschMkTOoFFT3GnIw0JR9F3kzxTKze3grLZe1AgMBAAECgf8sl5Sj38h+kc/vnJr98rP8kf34AAeo8mUhIfd4FATSnWwa7BCtysbil2mKYx98ztlr5hq5Ax6tumbEfk/pmtD9O+ZBU89ijQralkAb3xHzXC2/eultqgu6v97PScxnRjef7z42VNb7nak5TvY247xTcGzXogW2GCMfBSyzw3oEn5b0BT6hYFA+Zd0/5RadPAPZb2n57iBN3R0IznSZKCALVyKIH98jau0A1taMdeDN6jP3Yl7bSiKbsNdvJ30lDwOfZDeei6agcXlKrDbHG0NNZ/ZZJzysdJKc0QP1ij+RlimghZLaIN/Vc4pnLmyKgUdKxOxOeWR2bnnl73eB8VECgYEA2v+jSht9ipGrUUH9nMJDbWInftDmoQSXsXGRE4AqzeLyyQ/s8lvCkqFc500PWauORDRnedkixXRNU6k+gjFJZrhcmtfsbaVGRBobpeLeI8WKhfFmjhHj3pVTR61I14v/0yeBJ8m8X0DjTrcsDhgfT8qdYK9ig4DDP523kxgIZbMCgYEAvu8HQfHaXYAgk5wCbhRubC0bYSMFqDUYrw+uVpRw6CCTBJWgDHFbQwrJQZjHP0AdRqdk+YPM+ur3LIuBh5Imin+lWZpV/ClLXuXuTm0nz/aSPsTZ5YMABff4D2mrqqJjnNLgJBGE7j7U8ocJefgU+B7mOh5/2ijdFD3QegdSqPcCgYEA2HV+53vejX1H8Qwh6bSVwuMWmKFQo+yPJyNSOw0ewdvFD3i/Qhnyas41rqWbO413E/EcKfK2DKbU25FYKIUgwPgPCDnOBd4rYprPoxpnaMITFisxq9EBAvtjkmAztGE7XnEYlsQufZP8WMxyLggnws1I2szfuY0m75UrYqeJfUMCgYACr6YwfVCPJDBRI069cbgj+XZ7JVz9AtI4FEZlnW0BNwQaemhoBGg+RzaRn66d6y7+QXigMgR+OzQDAmtuFtZH+IfA/PTcuVAAI8f4fnyi5lskWuyd1/v2GYj53oi1u9ce67CPkVeHaobgapnth1n0K6sdgjRWQ2Do2f3G2beF/QKBgHznapaHlZ+yOBp2BNWfXKrRQqOtgMPs42DLuQaBN7kLbsAorGjkd768Ljf5XkR2zg0qLH+9U0TDAnHCcNTD6XHXUw8nH5FAH3dQAD6n3gzyvQ7SYhOusJsr6Gfz54qdrrSHRZCQ0OyvtvvNsqckT46iXxedfLw74JirpRLMn8Hx"
+}
+Expected-Status: 200
+Expected-Response: {"status":"SUCCESS","errorCode":"BCAS0001","errorMessage":""}
+Notes: Optional key-sync failure test: add with mock.central.mode=500 / mock.device.mode=500, then H05.
+
+---
+ID: H05
+Folder: H - Mock failure modes (restart needed)
+Name: H05 addKey - LOCAL_SERVER Loc_Public v3
+Method: POST
+URL: http://localhost:8083/BCAS/addKey
+Signed-With: none (addKey is not signature-protected)
+Headers:
+Content-Type: application/json
+Body:
+{
+  "source" : "LOCAL_SERVER",
+  "keyVersion" : "v3",
+  "algorithm" : "RSA",
+  "keyType" : "Loc_Public",
+  "keyValue" : "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAo1Y2D9nbygQvzc6R7aYK0Nn2Hr1Dv+o5a31a6WNaJI1q7dCsfZzGRs9oYBkS2rgcJTzdYbnDMkHCJgqdUxNRsVVNg0t+eu3aQcW1sf6XUrD039lkj0vcFMLc9CCYk8eI4x6/8DB5OeCG8DziSAvwEtJEsaC8dzyU1cEmaKoUHJwioy6aBikmNhms91tz7dql2qI1LEJwT371pIRnxFYrXKuN6SotYha+cK7E5BFvM6LYV593TwnCy3M8AIXAANjy6j4a6Zk/N1aZo1bclsqQI0IIimNLY4wFXedp6fjdWgEWhWlKXLHITJEzqBRU9xpyMNCUfRd5M8Uys3t4Ky2XtQIDAQAB"
+}
+Expected-Status: 200
+Expected-Response: {"status":"SUCCESS","errorCode":"BCAS0001","errorMessage":""}
+Notes: With mocks returning 500 or 400, the 2 new key_sync_outbox rows go FAILED (retry_count+1) and are retried
+Notes: in the FAILED phase of every KeySyncScheduler run, like the other schedulers. No retry limit.
+
+---

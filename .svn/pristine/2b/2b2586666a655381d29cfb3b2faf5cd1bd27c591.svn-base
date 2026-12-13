@@ -1,0 +1,28 @@
+//package com.dgca.bcas.controller;
+//
+//import org.springframework.http.ResponseEntity;
+//import org.springframework.web.bind.annotation.PostMapping;
+//import org.springframework.web.bind.annotation.RequestParam;
+//import org.springframework.web.bind.annotation.RestController;
+//
+//import com.dgca.bcas.service.PermitZoneMappingService;
+//
+//import lombok.RequiredArgsConstructor;
+//
+//@RestController
+//@RequiredArgsConstructor
+//public class PermitZoneMappingController {
+//	
+//	private final PermitZoneMappingService permitZoneService;
+//	
+//	@PostMapping("/assign")
+//	public ResponseEntity<?> assignZone(
+//	        @RequestParam String userId,
+//	        @RequestParam String zoneCode) {
+//
+//	    permitZoneService.assignZoneToUser(userId, zoneCode);
+//
+//	    return ResponseEntity.ok("Zone assigned successfully");
+//	}
+//
+//}

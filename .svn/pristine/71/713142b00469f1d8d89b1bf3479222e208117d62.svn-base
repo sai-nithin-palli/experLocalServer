@@ -1,0 +1,20 @@
+package com.dgca.bcas.converter;
+
+import com.dgca.bcas.enums.PermitHolderStatus;
+
+import jakarta.persistence.AttributeConverter;
+import jakarta.persistence.Converter;
+
+@Converter(autoApply = true)
+public class PermitHolderStatusConverter implements AttributeConverter<PermitHolderStatus, Integer> {
+
+    @Override
+    public Integer convertToDatabaseColumn(PermitHolderStatus attribute) {
+        return attribute == null ? null : attribute.getValue();
+    }
+
+    @Override
+    public PermitHolderStatus convertToEntityAttribute(Integer dbData) {
+        return dbData == null ? null : PermitHolderStatus.fromValue(dbData);
+    }
+}

@@ -1,0 +1,186 @@
+=== BCAS API TESTING GUIDE ===
+
+This document contains EXHAUSTIVE payload data mirroring the V6.0 Document exactly.
+
+=== STEP 1: INITIAL KEY SETUP (/addKey) ===
+
+-- LOCAL_SERVER PRIVATE --
+{
+  "source": "LOCAL_SERVER",
+  "keyVersion": "V1",
+  "algorithm": "RSA",
+  "keyType": "PRIVATE",
+  "keyValue": "MIIEvAIBADANBgkqhkiG9w0BAQEFAASCBKYwggSiAgEAAoIBAQDMXhCWD1GNd4zW9H81+5JMTK/BpDEV9Inj1e34RH2HHBzEtCNAYIK9Daq95X9HHayDhyl0+q4mWSRhozPo+aB+eKch2XUIdxhgnSthD8StVFh4+APyq09nzGsjHSY7ayzR92qMgq4x304Ml9zr3vXXaEkjAxOdqH56OH4cRl3OxIPeYGTWtibP1VmZSZr3LdzeGnjbzsvpZqOQQ41EhTToGGWO+FffEdTPuIQCdKN8i4xrpc1pbSStecgT4xuTRM/0EMtQ1BPRqGiy4ZY3ehclP12KX1tnsXxgxpTCPD9BCuoBOT3k/sa+ad6V+vDych9L73WjUNT/s5jOgvysFR+RAgMBAAECggEAQD7v8uSk7BahoW+iUBuifbb756GQxsil0oiNs2cAmUlWp+XDUTkl0H3r55+ud/JVqdGDUGF//tE2NTWDm6Fh+XA/hk4g0wTxlmnCWdSFrUGfQIQjZZXCNCzYn2TKAJLsN6OSjNKGJWqAVEgnbMUePtXrbATLFVyDSjPZPVVHpzijIbpajugyQJCKYMnmBTnIcTT+naZqYPkrn4NzjrE5XaivqdUIIXD2kqtzknyiAAR/KQa5Jn+xDfdSrCyk0BRpNiIuSt5atyKuGKV8oUuFK8dOJqN2gQX2fP27Suw9PxB1GOM13hoEkxB9TI/jSYlgXw0cKsFz8++aVE9R3pHuuwKBgQDdQtzIpX2bfamrNl6pyfg7agoZ1GXotHDFAtP8qjt9PqXOJWV6q0muxIjiWsCQDM9VhUQ/zvpIuZUBebPbjh5Q701/OYI3ysLPaqJyqcT25uD7FJYIjbMIEhPaaLRH2UjH680pIZm3fbw89ntR9zm0XYZ/D4K3+zl3LTFE+vf6/wKBgQDsdDF3dW9HAFmhzrnGrEuoyN621UvsRD5PUcXimRKtWzPWePRJvascEHEbBg4kwx+8VsdqqNiE6kPpSEoKPS/5LMTIc+7GrgRuIUdXtPIpSsHj6u8tO6Q80J5Ivv4Z+EKc1SizH+fE8Js8oGJ3Tpz/nJMiGy5vQhn9mMZS9ue1bwKBgHR3WoIfYmOznNjrsJ6NGqYjphd8jvwT5vw9BdsMvG2ryVkepDES8qEVALytaokoxQZONOOljmczkLSLHFpoj5qorFFYsyutBihqCAJ1TKFuXGStrF/qPp/z7BFeZe8f98iMXZzV+/TzMV+hmr5FdVF0nXRKdNNlYRVTa4jU1i1/AoGAPALNXy0t3c5H8VofKj4mQaMhazO9Piyfx8/QMk95Pwgrot412dVKbSf7HMmvo0Lmdg1sNTS/JxSxwa44JFsdJtdm5h0OV9xogW7uxWLGJxazGN5Sb594cnrcAUiAAyVP+q/a0YNidkg+jeeCthb8n58kdH6DjXcwU32HsBy79/8CgYBEP7vWoYr+3i6+d38BO9dBW7XeTIleQ0F3FOC4RGmvBEhD0K/Q0JwhrFWJC5b+saNjOajnkWeibtPeaHVORsGj6QzFsy+n1QLc4l0rfa/KflZ3wfDA8d2c1y+ifDpjXdlvdYQ1tCIkUeyuNF42y+jqpOeeiPwjoh7sbpYLRXfyWQ=="
+}
+
+-- LOCAL_SERVER PUBLIC --
+{
+  "source": "LOCAL_SERVER",
+  "keyVersion": "V1",
+  "algorithm": "RSA",
+  "keyType": "PUBLIC",
+  "keyValue": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAzF4Qlg9RjXeM1vR/NfuSTEyvwaQxFfSJ49Xt+ER9hxwcxLQjQGCCvQ2qveV/Rx2sg4cpdPquJlkkYaMz6PmgfninIdl1CHcYYJ0rYQ/ErVRYePgD8qtPZ8xrIx0mO2ss0fdqjIKuMd9ODJfc697112hJIwMTnah+ejh+HEZdzsSD3mBk1rYmz9VZmUma9y3c3hp4287L6WajkEONRIU06BhljvhX3xHUz7iEAnSjfIuMa6XNaW0krXnIE+Mbk0TP9BDLUNQT0ahosuGWN3oXJT9dil9bZ7F8YMaUwjw/QQrqATk95P7Gvmnelfrw8nIfS+91o1DU/7OYzoL8rBUfkQIDAQAB"
+}
+
+-- CENTRAL PUBLIC --
+{
+  "source": "CENTRAL",
+  "keyVersion": "V1",
+  "algorithm": "RSA",
+  "keyType": "PUBLIC",
+  "keyValue": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAnWKf4DKlqA08CncUJluQIXXj5OrGyNkcMBJ8Y+z/CFX5qHAAby8JPJch61Yu0UwFDKBLV0w3yjscd0bZd09c20jdem6dpY6H0NIU0LOZ0fjQycgoXT3yIbUHbBEKYbFTqXQdTTgOujhA2qK0+fK4xYXuWg+/pUfS9x585f112d51o4DLQpoc9yW8ahAGkkL046eWTPxNcUEuNwAat/dJX9URRAPZZk1ZttpkzOdiGa+AQ0yeRWoCLVX+4skl21WuPP1GuMNcotp0gr41VOfxmzKC3UE7XebSOKenQHiZ3zZpbjGb27TItuiLAPwKt9HZYXYpaO6JWC4W3OtACxkXiQIDAQAB"
+}
+
+-- VENDOR PUBLIC --
+{
+  "source": "VENDOR",
+  "vendorCode": "VEND01",
+  "keyVersion": "V1",
+  "algorithm": "RSA",
+  "keyType": "PUBLIC",
+  "keyValue": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAxdS9xRVrGYVxqkRW5uQ5PSWMG/Z6QYLdcBucToOUg1PX5l31zhyOIthdjqLnays3GvKdm+In7ZYMcBa2GEOI5ArLaV3+5/EOqGnslREY9vPACADdFzV7Te788ZabVcMlP19Oha2FqN9x26FyS3OgR9hUy6Yf28HWLkn59ZTqDGJr2JiQtD2uaAiYL95wrBMF2FiPKMi6rDLdJshWIjZMWIkMdohjDIdnND2wjiHrm+PjMgN93ryAf0me5nNkAHyJokvLKKQMfaRL8blp+7WY9uQl3Owsv17LCdN0R9odDH8boqJYWjHNrvXuu7XBkDFjRbgh9oegXGY4OnbEdJ0WJwIDAQAB"
+}
+
+=== STEP 2: TEST INBOUND SYNC APIs ===
+-- API: POST /setBulkAEPData (CENTRAL) --
+Headers:
+X-Key-Version: V1
+X-Signature: ebAwMheLy2ZCWwzKvamESBm+HqLi6R4j0GVunHyBGBPqEiulDQFl/PKPwC9BNgUktvoyAAUTEjEyUShx29/Wh4+X6NzDth6Y6Ut1L66pGW7ykJlqfa0z9cXCyu9nMjYe0ikR9WVHxluA5Zo1Pj26o8uORa9WckwcvP8kR+wRtkYDL02MoHGuoWH3Z/wwVHySAzt3BJHZSh/IJl3XUqTZL80jqx0L0/xXvkPH+u5LfLWaODVQ7HbI+MzsP++q4yqUfOfErlsGBOco9hHkaq8v+9cGMxOsWIx4iKeHqRT6N7bGjbulsVUJPcKeeVgyJUfZsBtBcmdG5fGrQmQ2QdSpRw==
+
+Body:
+{
+  "requestId" : "req001",
+  "recordCount" : 1,
+  "aepList" : [ {
+    "aepNumber" : "5345346",
+    "aepName" : "AEP Name",
+    "aepDesignation" : "RD",
+    "aepGender" : "M",
+    "aepType" : "PERMANANT",
+    "transactionType" : "ADD",
+    "userId" : "111111",
+    "status" : "ACTIVE",
+    "validaityFrom" : "2026-06-25T10:00:00",
+    "validaityTo" : "2027-06-25T10:00:00",
+    "airportId" : "HYD",
+    "deviceIds" : [ "DEV-01" ]
+  } ]
+}
+
+-- API: POST /setDeviceDetails (CENTRAL) --
+Headers:
+X-Key-Version: V1
+X-Signature: Cu9WwctVV5l7cD/ztfuXUZ0hZT8y9voPeNp4gIsfCAdnheri3NAgP7aXzqI6YVQV4DgpsPnGAqGLItMWIK44TDqQoKPhDJ5RGw3c2gC3arK1Ck1Gv6d7H3GRaLwZEGAvNHx7IELEUwFte7vipcG8q0U96ZQINReBy3XgtkkUy1UKdCupK3EYbQNGc8HfxTleu8aDQa1ILvlCcUM+ZmP6tUHu0D2ynV/6lKbeVzd0QWUpkKMRNdY18tdsfO569/BOM0bSyi4atpcUW5afE5F8Y0Y/RoXuif8ggW7RsJ2pnd+o3VbAhTnFhXaJ1zhJLE+OBKuf+0GhvtbBZkFAz86yWA==
+
+Body:
+{
+  "requestId" : "req002",
+  "devices" : [ {
+    "deviceId" : "DEV-ACS-001",
+    "deviceCode" : "638321eca21bf0a",
+    "deviceName" : "Main Entry ACS Panel",
+    "deviceType" : "ACCESS_CONTROLLER",
+    "deviceCategory" : "ACCESS_CONTROL",
+    "airport" : "HYD",
+    "terminal" : "T1",
+    "zone" : "A",
+    "deviceStatus" : "ACTIVE",
+    "updatedDateTime" : "2026-05-11T11:15:00",
+    "punchMode" : "IN"
+  } ]
+}
+
+-- API: POST /syncDeviceAccessLogs (VENDOR) --
+Headers:
+X-Key-Version: V1
+X-Vendor-Code: VEND01
+X-Signature: puOa9RgWLCBNkUSGyx5+2mYhab2tP1X5I0SRCI15dT5yFQ9DRd1isIDvNIT7DU5bh6rBvgI8+j3pkZprMJI/XsXKcq630R2VragFkJd0UogIjrAU0UZEqQxTRt44cl57kEyhOxmcDecUvgAQBYLueROHWb8U/rL37Rxxi3tjOw2eQecweGH4lQ3plr9cXyxkbo0XMZShIYL+NmuQTiKuNiL0VSiGrOfgUcQHBkm48PgXvdKQZQV+ilVyGe1Plfl9jy3zIT618snYOt49HNG+tI16xHieMr7RiN4sHKnzKebgWPN2a/d7Ef3KUvZZopWehT1unucUDVFpobC+QUvMuQ==
+
+Body:
+{
+  "requestId" : "req003",
+  "logs" : [ {
+    "txnId" : "101",
+    "deviceCode" : "638321eca21bf0a",
+    "deviceSerialNo" : "443",
+    "eventTime" : "2025-05-01T10:30:00",
+    "eventType" : "IN",
+    "terminal" : "T1",
+    "zone" : "A",
+    "doorId" : "d1",
+    "aep" : "686423",
+    "decision" : "GRANTED",
+    "punchType" : "QR"
+  } ]
+}
+
+-- API: POST /syncDeviceAlerts (VENDOR) --
+Headers:
+X-Key-Version: V1
+X-Vendor-Code: VEND01
+X-Signature: WVbp9Op1fzuP2WeEXvK4YqZaIACrblu+/6v5e2tc3O301gep8gf+DyCg5YQfb73yqQVteUSbl8AhPMbTVeGgscFjS4mXaMQP1eHHJrFguI7DM76KizFGp7jtanUQUHH10HKCkKqgpUq7f2wNM7wvyeaUeXqioUbsKTsVbYoH15nR9oz0/ARQOdm6tsUwqts2PgceiHrTUKa5/+Xina0F/hmeXOzklxR3lv92UvKi1Vn/F/dm/ZwTgp01Cs7aNnYBExrt5yaMDBNNWwzfUBdK/5oWU4sfFNjTN+l6QiB+3oVJhejZj8fOsMYKuvt/RjR9V2EhlXodF4NG3jgtS1F25A==
+
+Body:
+{
+  "requestId" : "req004",
+  "alerts" : [ {
+    "airport" : "HYD",
+    "deviceCode" : "638321eca21bf0a",
+    "terminal" : "T1",
+    "zone" : "A",
+    "deviceSerialNo" : "443",
+    "eventTime" : "2025-05-01T10:30:00",
+    "alertType" : "AL001",
+    "alertDescription" : "tamper"
+  } ]
+}
+
+-- API: POST /syncDeviceHeartBeat (VENDOR) --
+Headers:
+X-Key-Version: V1
+X-Vendor-Code: VEND01
+X-Signature: R+eBr2r4lR4sNpBSOEi3FTW0s/bFQ4G49Ccq5OCZgiYETj7/fxIB1lVfPI88R8xdQX2ju3RD9cXWXagGFH8lF0BcVIG6PB792aJl1SxRpFRySLmzvc4Ow5XfpMqJCYwsXr3yHDzVnPhtSgks1nz9VKcvtB5RPlviVJ3dqEWGv0sDMvUQqyK2pqTmBYFibuWk2MKm5mfN/Wf01qMkG4JL1Z30Hw5MvZWhw58d8+8B5pdL/ANL8oa8DVZkdgehI12oQBH+MV+eqkLUxilu+S2iILaM9+pXHAs6Q8oa9wDQgMoq/RaPBlOdr2Uu1CZknqO7IjYzVQ1Oo8QKcMezKZBrwQ==
+
+Body:
+{
+  "requestId" : "req005",
+  "status" : "ONLINE"
+}
+
+-- API: POST /updateAEPDeviceSyncStatus (VENDOR) --
+Headers:
+X-Key-Version: V1
+X-Vendor-Code: VEND01
+X-Signature: aiJfbZCXnMLkA8bNl0oyU3uY7gfeJCr+YbsynY1aui37QJpBxTyB3qCqkvJpaY/gmC+C5tbuQGPnm7bM1SgCJG4v8DzGJxwWsMxPrqwobyyvyINOgX6OW8SHGacgZyFUjRAFbr9SAqAvKtnuyuYVvdnUnEfUuYT2Yr6Lpev/xnaGDxdQJBieMAGbCOHNPbgc89ZEVpjLJ19Bi8MvGm4yQf9moJaIboZbN5u7nYpjppuPGdO4jdjnyCV6klvMDkUFeZeVG2Z4+KFFYtmGotUaTKRktNVLsY6UqakV4LgRMAogAONyvCZYb9okCxBUqu4B+ELkr604yMj0GrilpYZizA==
+
+Body:
+{
+  "requestId" : "req006",
+  "deviceCode" : "638321eca21bf0a",
+  "aepList" : [ "5345346" ]
+}
+
+-- API: POST /setDeviceKeySyncStatus (VENDOR) --
+Headers:
+X-Key-Version: V1
+X-Vendor-Code: VEND01
+X-Signature: kyx7u2hOc1UMGXzT8vdADTF97IZ3ndy8+Vi+KT4Bio8P2JE96lzeVyvMQqbq0y0HLzQoBTi2M0k2nxjSxY08ENu9NMKSlL5aavxS2ADeaZYMBWHIWl/vPCngKKgSLRyyccbcEEBbvCQXQFmb/TFDgUzwQPXcHhZR+aFqKHCKX3VSejPn1yC4xX4oBo2ZFT9H5l6u7cPwz5pxakA0FoHkZYBiMJegT2Vys1dKdM/W9Yu4uPmULF/XCPPZT2bRYuxfvo3c5FHHX9bGvkZFWhiZjFcHSNyghDAVP0yJ/rgfYYEmDS8+JMc6W6Z+L1EchbLkm/ttUUSarwR1PKQvA9EWlg==
+
+Body:
+{
+  "requestId" : "req007",
+  "deviceCode" : "638321eca21bf0a",
+  "status" : "SYNCED"
+}
+
+-- API: POST /setEncryptionKey (CENTRAL) --
+Headers:
+X-Key-Version: V1
+X-Signature: mEH36zKKTLww0D5iY39npVVLDwZHHU5kcnZCCcsjYxtvaE7sUJuU662w1riVz77tfrCun21N+36kHD+hg0o2G2jLxD5vxMVZFl0MtHDIjt7/DccuZtbVgotPadTibCXuKxyVQzi3UmvQXNNo0a9hv+osbScodAF9SY7/hP0pmXEeo4VqTWv+ItYxiRi7KOKzL/xxyH6IIJJWldGI9/gDMcSuaCwts2tu0DNr0XTXWsyWDTnPkqgBLyfylZ+Xm98AUcopC16X7gLktzXSzn4XhOJBKeCaN2yC15RSCREjVY7NGsWxto9rr9PFzCSdvLoHxanSAtRKG5aiFZUsJRIlKw==
+
+Body:
+{
+  "requestId" : "req008",
+  "keyDetails" : "AES_ENCRYPTED_BASE64_STRING_HERE"
+}
+

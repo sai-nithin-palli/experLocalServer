@@ -1,0 +1,82 @@
+//package com.dgca.bcas.entity.device;
+//
+//import java.time.LocalDateTime;
+//
+//import com.dgca.bcas.audit.BaseEntity;
+//import com.dgca.bcas.converter.DeviceStatusConverter;
+//import com.dgca.bcas.enums.DeviceStatus;
+//import com.dgca.bcas.enums.PunchMode;
+//
+//import jakarta.persistence.Column;
+//import jakarta.persistence.Convert;
+//import jakarta.persistence.Entity;
+//import jakarta.persistence.Id;
+//import jakarta.persistence.Table;
+//import jakarta.persistence.UniqueConstraint;
+//import lombok.AllArgsConstructor;
+//import lombok.Builder;
+//import lombok.Data;
+//import lombok.EqualsAndHashCode;
+//import lombok.NoArgsConstructor;
+//import lombok.experimental.SuperBuilder;
+//
+//@Entity
+//@Table(name = "device_master", uniqueConstraints = {
+//        @UniqueConstraint(name = "uk_device_serial_no", columnNames = "device_serial_no")
+//})
+//@Data
+//@SuperBuilder
+//@NoArgsConstructor
+//@AllArgsConstructor
+//@EqualsAndHashCode(callSuper = false)
+//public class DeviceMaster extends BaseEntity
+//{
+//    @Id
+//    @Column(name = "device_id", nullable = false)
+//    private String deviceId;
+//
+//    @Column(name = "device_serial_no", length = 100)
+//    private String deviceSerialNo;
+//
+//    @Column(name = "device_Name", length = 100)
+//    private String deviceName;
+//
+//    @Column(name = "device_Type", length = 100)
+//    private String deviceType;
+//
+//    @Column(name = "device_Category", length = 50)
+//    private String deviceCategory;
+//    
+//    @Column(name = "airport", length = 50)
+//    private String airport;
+//    
+//    @Column(name = "terminal_code", length = 50)
+//    private String terminalCode;                // added
+//
+//    @Column(name = "zone_code", length = 50)
+//    private String zoneCode; 
+//
+//    @Convert(converter = DeviceStatusConverter.class)
+//    @Column(name = "status", columnDefinition = "INTEGER")
+//    private DeviceStatus status;
+//    
+//    @Column(name = "updated_Date_Time")
+//    private LocalDateTime updatedDateTime;
+//    
+//    @Column(name = "punch_mode")
+//    private PunchMode punchMode;      //new
+//    
+//    @Column(name = "is_synced")
+//    @Builder.Default
+//    private Boolean isSynced = false;
+//    
+//    @Column(name = "firmware_version", length = 50)
+//    private String firmwareVersion;
+//
+//    @Column(name = "sdk_Version", length = 50)
+//    private String sdkVersion;
+//    
+//    @Column(name = "model", length = 50)
+//    private String model;
+//    
+//}

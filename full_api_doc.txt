@@ -1,0 +1,912 @@
+<USER_REQUEST>
+DOC
+
+BCAS LOCAL SERVER - DEVICE VENDOR API V6.0 - EXHAUSTIVE PROJECT SUMMARY
+Source: BCAS_LocalServer_DeviceApplication_API_V6 (1).pdf
+Document date: 2 June 2026; Version 6.0
+Coverage: 21/21 physical PDF pages reviewed (the printed footer pagination is inconsistent and reaches “Page 20 of 16”).
+Classification shown: TCS - BCAS Internal
+
+PURPOSE AND COMMON CONTRACT
+- Integration between airport-installed Local Server Application and device-vendor applications/airport servers.
+- Synchronizes Airport Entry Pass (AEP) data, FRS SDK, firmware, encryption keys, device inventory, access logs, alerts, AEP-device mapping status, heartbeat data, and device-key sync status.
+- Common transport pattern: JSON/XML over HTTPS with IST timestamps.
+
+REVISION HISTORY
+1. 2-Jun-2026: APIs defined for device-vendor integration.
+2. 15-Jun-2026: added deviceIds to setBulkAEPData and requestId to single-device access-log requests.
+3. 25-Jun-2026: validityFrom/validityTo changed to LocalDateTime; names changed for setDeviceDetails/syncDeviceAlerts; punchMode String added to setDeviceDetails; decision and punch-type inputs changed in syncDeviceAccessLogs; updatedDateTime changed to LocalDateTime; transaction-type-specific mandatory fields changed for AEP bulk.
+4. 6-Jul-2026 (A): encrypted request data plus decrypted-form documentation added for setBulkAEPData, syncDeviceAccessLogs, and setDeviceDetails; setFRSSDK and syncDeviceAlerts payloads changed; updateAEPDeviceSyncStatus and syncDeviceHeartBeat added.
+5. 9-Jul-2026 (A): requestIdentifire and serviceName added to syncDeviceAccessLogs, updateAEPDeviceSyncStatus, syncDeviceHeartBeat, and syncDeviceAlerts.
+6. 10-Jul-2026 (A): deviceId changed to deviceCode in those four APIs; setDeviceKeySyncStatus added.
+Document-control note: revised pages must be kept current via distributor release notices.
+
+API OWNERSHIP SUMMARY
+Vendor-exposed push APIs: setBulkAEPData, setFRSSDK, setDeviceFirmware, setEncryptionKey, setDeviceDetails, resetDevice.
+TCS Local Server sync APIs: syncDeviceAccessLogs, syncDeviceAlerts, updateAEPDeviceSyncStatus, syncDeviceHeartBeat, setDeviceKeySyncStatus.
+Note: resetDevice appears only in the API summary; no detailed section exists.
+
+2.1 setBulkAEPData
+Direction/purpose: Local Server calls Vendor API to synchronize updated AEP records.
+Outer request: vendorId String required; requestId String required for tracking/audit/idempotency; recordCount Integer required; aepList encrypted value/list required.
+Decrypted AEP record fields:
+- aepNumber String required.
+- aepName, aepDesignation, aepGender (M/F/U), aepPhoto Base64: optional.
+- aepType TEMP/PERMANANT: required for ADD.
+- transactionType ADD/UPDATE/DELETE: required.
+- userId: required for ADD.
+- status ACTIVE/REVOKE/SUSPEND: required for ADD and UPDATE.
+- validityFrom and validityTo LocalDateTime: required for ADD and UPDATE.
+- faceEmbeddings Base64: required for ADD.
+- airport/airportId: airport code; required for ADD.
+- terminals list: required for ADD, not mandatory for revoke/suspended. Each terminal has terminal and zones; each zone has zone and deviceId list. Field table calls deviceId a comma-separated device list and types it String, while sample uses an array.
+Response: requestId, status SUCCESS/FAILURE required; errorCode and errorMessage optional/blank on success.
+
+2.2 setFRSSDK
+Purpose: Local pushes latest TCS FRS SDK to Vendor.
+Request: requestId required plus encrypted sdkDetails. Decrypted sdkDetails has sdkVersion required (example SDK1.0.5) and optional sdkFilepath/package/repository location.
+Response: requestId/status required; optional errorCode/errorMessage.
+
+2.3 setDeviceFirmware
+Purpose: Local pushes vendor firmware metadata.
+Request: requestId required; firwareVersion required (spelling in source); firmwareFilepath optional.
+Response: requestId/status required; optional errorCode/errorMessage.
+
+2.4 setEncryptionKey
+Purpose: Local pushes encryption details.
+Request: requestId required plus encrypted keyDetails. Decrypted keyDetails: keyVersion required (example LOC_SER_1); keyType Public/Secret/KEK required; key required; encryptionType required (sample SHA256WIthRSA; field description also gives AES 256 example).
+Meaning: key may be sender public key, symmetric key, or KEK and can support encryption or signature verification.
+Response: requestId/status required; optional errorCode/errorMessage.
+
+2.5 setDeviceDetails
+Purpose: Local pushes device inventory/details to Vendor.
+Outer request: requestId, vendorId, encrypted devices list, all required.
+Decrypted device fields, all required: deviceId (TCS unique ID), deviceCode (vendor machine code), deviceName, deviceType, deviceCategory, airport, terminal, zone, deviceStatus (ACTIVE/INACTIVE/OFFLINE/MAINTENANCE), updatedDateTime LocalDateTime, punchMode/PunchMode String (IN/OUT).
+Response: requestId/status required; optional errorCode/errorMessage. Sample shows SUCCESS together with errorCode BCAS0001, which is potentially inconsistent.
+
+2.6 syncDeviceAccessLogs
+Direction: Vendor calls TCS Local API.
+Outer request required: vendorId, requestId, requestIdentifire (static “bcasterminal”), serviceName (“syncDeviceAccessLogs”), encrypted logs list.
+Each decrypted log: txnId, deviceCode, deviceSerialNo, eventTime DateTime, eventType IN/OUT, terminal, zone, doorId, aep, decision GRANTED/DENIED, punchType FACE_AND_QR/QR are required; matchScore Number and denyReason are optional.
+Response: status and requestId required; optional errorCode/errorMessage.
+
+2.7 syncDeviceAlerts
+Direction: Vendor calls TCS Local API.
+Outer sample: vendorId, transactionId, requestIdentifire=bcasterminal, serviceName=syncDeviceAlerts, encrypted eventDetails.
+Decrypted event: airport, deviceCode, terminal, zone, deviceSerialNo, eventTime, alertType (e.g., AL001/AL002), alertDescription (fault/not working/tamper) required; aepNumber and cardNumber optional.
+Response: transactionId/status required; optional errorCode/errorMessage.
+
+2.8 updateAEPDeviceSyncStatus
+Direction: Vendor calls Local to synchronize AEP-device mapping.
+Outer request: vendorId, requestId, requestIdentifire=bcasterminal, serviceName=updateAEPDeviceSyncStatus, encrypted aepDeviceDetails.
+Decrypted payload: deviceCode required and aepList array required, listing AEPs synchronized to the device.
+Response: requestId/status required; optional errorCode/errorMessage. Source response descriptions incorrectly refer to alert payload/failure.
+
+2.9 syncDeviceHeartBeat
+Direction: Vendor calls Local to synchronize heartbeat.
+Outer request: vendorId, requestIdentifire=bcasterminal, serviceName=syncDeviceHeartBeat, encrypted heartBeatDetails.
+Decrypted fields: appVersion (example 1.90.55.2), deviceTime Timestamp required, deviceCode required, transactionCount, userCount. The source leaves type/mandatory/description blank for appVersion, transactionCount, and userCount.
+Response: status required; optional errorCode/errorMessage. Source wording again refers to alert payload/failure.
+
+2.10 setDeviceKeySyncStatus
+Stated purpose says Vendor calls Local to sync device heartbeat, but the payload/function clearly concerns device-key synchronization.
+Outer request: vendorId, requestId, requestIdentifire=bcasterminal, serviceName shown as “setDeviceKeySyncStatus”, encrypted deviceKeyDetails list.
+Decrypted fields: deviceCode, keyVersion, keyType Public/Secret/KEK, all required. Sample misspells keyVersion as kevVersion.
+Field table says serviceName for this API is syncDeviceHeartBeat, conflicting with the request sample/API name. deviceKeyDetails is typed String though decrypted content is a list.
+Response sample includes requestId; response field table omits requestId and lists only required status plus optional errorCode/errorMessage. Wording again refers to alert processing.
+
+CROSS-CUTTING IMPLEMENTATION REQUIREMENTS
+- Preserve request/transaction IDs for traceability and idempotency.
+- Encrypted wrapper fields must be decrypted into documented logical payloads; exact algorithm/header integration should follow the separate key-management specification.
+- Validate transaction-specific AEP mandatory fields.
+- Enforce static requestIdentifire and API-specific serviceName values where defined.
+- Use deviceCode as vendor unique machine code in vendor-originated sync APIs.
+- All date/time handling needs one agreed ISO/IST format, despite mixed examples including local timestamps and “Z”.
+- Implement consistent SUCCESS/FAILURE plus errorCode/errorMessage behavior.
+
+POST-GENERATION VERIFICATION / SOURCE ISSUES THAT REQUIRE CLARIFICATION
+- Physical PDF is 21 pages, while footers claim 16 and later say pages 17-20 of 16.
+- TOC/API summary contains resetDevice but no API details.
+- No HTTP methods, endpoint URLs, authentication scheme, required headers, HTTP status mapping, size limits, pagination/batching rules, retry/timeouts, idempotency behavior, or formal error-code catalog are supplied.
+- JSON examples contain curly quotes, malformed quoting, occasional missing commas, trailing comma, and spelling mismatches: setBuilk/setBulk, firwareVersion, validaity/validity, requestIdentifire, kevVersion, Headrt Beat, PERMANANT, SHA256WIthRSA.
+- aep sample uses airportId while field table uses airport.
+- deviceId list type conflicts between array sample and String/comma-separated description.
+- recordCount sample is quoted despite Integer type.
+- setFRSSDK and setDeviceDetails outer encrypted fields are not fully represented in field tables as encrypted wrapper objects.
+- setEncryptionKey mixes signing and encryption algorithm examples.
+- Successful setDeviceDetails and syncDeviceAccessLogs samples include BCAS0001 errorCode.
+- syncDeviceAlerts outer request fields eventDetails and transaction/request IDs are not completely aligned with its field table.
+- Heartbeat has no requestId in sample and incomplete field definitions.
+- setDeviceKeySyncStatus has purpose/serviceName/field-name/list-type/response-table conflicts.
+- No source page was omitted. A page-preserving text extraction follows as an audit appendix.
+
+
+AUDIT APPENDIX - PAGE-PRESERVING SOURCE TEXT EXTRACTION
+The following text is extracted page by page so every textual source element can be checked. Diagram reading order may differ from visual arrow order.
+
+===== PHYSICAL PDF PAGE 1 =====
+Government of India
+
+
+
+
+ AEP Synchronization API Document
+
+Local Airport Server to Device Vendor Server
+
+
+
+
+              June 2, 2026
+
+               Version 6.0
+
+===== PHYSICAL PDF PAGE 2 =====
+Document Revision List
+
+
+Revision   Revision Date   Action Taken Revised          Revision Description
+No.                        (A/D/C)      Section
+
+1          2-June-2026                                   API’s are defined for integration with
+                                                         device vendor
+
+2          15-June-2026                                  Added deviceIds for setBulkAEPData
+                                                         and requestId for
+                                                         singleDeviceAccessLog requests
+
+3          25-June-2026                                  1.validityto and validityFrom data type
+                                                         changed to          LocalDateTime in
+                                                         setBulkAEPData                          .
+                                                         2.    Changed        api    name     for
+                                                         setdeviceDetails                    and
+                                                         syncDeviceAlerts.
+                                                         3.Added punchmode of type String in
+                                                         setDeviceDetails
+                                                         4.Changed input values for decision
+                                                         and      punch     type     values    in
+                                                         syncDeviceAccessLogs
+                                                         5.Changed updatedDatetime type in
+                                                         register device from string to
+                                                         Localdatetime.
+                                                         6. In aepbulk api modified the
+                                                         mandatory       fields     based     on
+                                                         transaction type specified in the
+                                                         description.
+
+4          6-Jul-2026      A                             1.Changed request data to encrypted
+                                                         form and added decrypted form in
+                                                         request    for     setBuilkAEPData,
+                                                         syncDeviceAccessLogs            and
+                                                         setdeviceDetails API
+                                                         2.Changes Payload for setFRSSDK
+                                                         and syncDeviceAlerts API
+                                                         3.Added    new       API              to
+                                                         updateAEPDeviceSync status
+                                                         4.Added     new            API        to
+                                                         syncDeviceHeartBeat
+
+5          9-Jul-2026      A                             Added      two       properties   of
+                                                         requestIdentifire and serviceName in
+                                                         payload of syncDeviceAccessLogs,
+                                                         updateAEPDeviceSync,
+
+
+
+TCS – BCAS Internal                  Page 1 of 16
+
+===== PHYSICAL PDF PAGE 3 =====
+syncDeviceHeartBeat           and
+                                                                syncDeviceAlerts APIs
+
+6          10-Jul-2026          A                               1. Changed deviceId to deviceCode
+                                                                for        syncDeviceAccessLogs,
+                                                                updateAEPDeviceSync,
+                                                                syncDeviceHeartBeat           and
+                                                                syncDeviceAlerts APIs
+                                                                2.      Added      new        API
+                                                                setDeviceKeySyncStatus
+
+
+
+The documents or revised pages are subject to document control.
+Please keep them up-to-date using the release notices from the distributor of the document.
+
+
+
+
+TCS – BCAS Internal                         Page 2 of 16
+
+===== PHYSICAL PDF PAGE 4 =====
+Table of Contents
+
+1.     Introduction .....................................................................................................................................5
+     1.1.      API Summary ...........................................................................................................................5
+2.     API Details .......................................................................................................................................6
+     2.1.      setBulkAEPData ......................................................................................................................6
+       2.1.1.         Sample Request ..............................................................................................................6
+       2.1.2.         Request Field Descriptions ..............................................................................................7
+       2.1.3.         Sample Response ............................................................................................................8
+       2.1.4.         Response Field Descriptions ...........................................................................................8
+     2.2.      setFRSSDK ..............................................................................................................................8
+       2.2.1.         Sample Request ..............................................................................................................8
+       2.2.2.         Request Field Descriptions ..............................................................................................9
+       2.2.3.         Sample Response ............................................................................................................9
+       2.2.4.         Response Field Descriptions ...........................................................................................9
+     2.3.      setDeviceFirmware ..................................................................................................................9
+       2.3.1.         Sample Request ..............................................................................................................9
+       2.3.2.         Request Field Descriptions ............................................................................................10
+       2.3.3.         Sample Response ..........................................................................................................10
+       2.3.4.         Response Field Descriptions .........................................................................................10
+     2.4.      setEncryptionKey ...................................................................................................................10
+       2.4.1.         Sample Request ............................................................................................................10
+       2.4.2.         Request Field Descriptions ............................................................................................11
+       2.4.3.         Sample Response ..........................................................................................................11
+       2.4.4.         Response Field Descriptions .........................................................................................11
+     2.5.      setDeviceDetails ....................................................................................................................11
+       2.5.1.         Sample Request ............................................................................................................11
+       2.5.2.         Request Field Descriptions ............................................................................................12
+       2.5.3.         Sample Response ..........................................................................................................12
+       2.5.4.         Response Field Descriptions .........................................................................................13
+     2.6.      syncDeviceAccessLogs .........................................................................................................13
+       2.6.1.         Sample Request ............................................................................................................13
+       2.6.2.         Request Field Descriptions ............................................................................................14
+       2.6.3.         Sample Response ..........................................................................................................15
+       2.6.4.         Response Field Descriptions .........................................................................................15
+     2.7.      syncDeviceAlerts ...................................................................................................................15
+       2.7.1.         Sample Request ............................................................................................................15
+
+TCS – BCAS Internal                                                 Page 3 of 16
+
+===== PHYSICAL PDF PAGE 5 =====
+2.7.2.       Request Field Descriptions ............................................................................................16
+    2.7.3.       Sample Response ..........................................................................................................16
+    2.7.4.       Response Field Descriptions .........................................................................................17
+  2.8.    updateAEPDeviceSyncStatus ...............................................................................................17
+    2.8.1.       Sample Request ............................................................................................................17
+    2.8.2.       Request Field Descriptions ............................................................................................17
+    2.8.3.       Sample Response ..........................................................................................................17
+    2.8.4.       Response Field Descriptions .........................................................................................18
+  2.9.    syncDeviceHeartBeat ............................................................................................................18
+    2.9.1.       Sample Request ............................................................................................................18
+    2.9.2.       Request Field Descriptions ............................................................................................18
+    2.9.3.       Sample Response ..........................................................................................................19
+    2.9.4.       Response Field Descriptions .........................................................................................19
+  2.10.   setDeviceKeySyncStatus .......................................................................................................19
+    2.10.1.      Sample Request ............................................................................................................19
+    2.10.2.      Request Field Descriptions ............................................................................................19
+    2.10.3.      Sample Response ..........................................................................................................20
+    2.10.4.      Response Field Descriptions .........................................................................................20
+
+
+
+
+TCS – BCAS Internal                                         Page 4 of 16
+
+===== PHYSICAL PDF PAGE 6 =====
+1. Introduction
+This document provides integration between Local Server Application which is installed at Airport and
+device vendor applications.
+
+This document describes the REST APIs used to synchronize Airport Entry Pass (AEP) data, alerts,
+access logs, and device inventory between the Local Server and vendor Airport Servers.
+
+All APIs follow a common pattern: JSON/XML over HTTPS, and IST timestamps.
+
+
+
+
+    1.1.        API Summary
+ API Name                          Type     Exposed by          Purpose
+
+ setBulkAEPData                    push     Device Vendor       Push Updated AEP records from
+                                                                Airport Local server to Device
+                                                                Vendor airport server.
+
+ setFRSSDK                         Push     Device Vendor       Push updated TCS FRS SDK to
+                                                                vendor airport server
+
+ setDeviceFirmware                 Push     Device Vendor       Push updated device firmware to
+                                                                vendor airport server
+
+ setEncryptionKey                  Push     Device Vendor       Push encryption details to vendor
+                                                                airport server
+
+ setDeviceDetails                  Push     Device Vendor       Push device inventory from local
+                                                                server to device vendor application
+
+ resetDevice                       Push     Device Vendor       Push device reset
+
+ syncDeviceAccessLogs              Sync     TCS         Local   To sync the access logs from the
+                                            Server              device vendor server
+
+ syncDeviceAlerts                  Sync     TCS         Local   To sync the alerts raised from the
+                                            Server              device vendor server
+
+ updateAEPDeviceSyncStatus         Sync     TCS         Local   To sync the status of AEP against
+                                            Server              each device
+
+ syncDeviceHeartBeat               Sync     TCS         Local   To push the Device Headrt Beat
+                                            Server              alert
+
+ setDeviceKeySyncStatus            Sync     TCS         Local   To push the device key sync status
+                                            Server
+
+
+
+
+TCS – BCAS Internal                         Page 5 of 16
+
+===== PHYSICAL PDF PAGE 7 =====
+2. API Details
+2.1. setBulkAEPData
+TCS Local server application calls this vendor API to sync the AEP data to device vendor server.
+        2.1.1. Sample Request
+        {
+
+        "vendorId": "v001",
+        "requestId": "req001",
+        "recordCount": "100",
+         "aepList":
+        "XyghkxnUjRqgTpHNeRPwQCMqf+/iA9Wu9jhEAJA1akTKjF6lEzBJD67K3XaAumarMVnn8Q
+        1OIcOnaP6HtQ05E68I2JQ1Gqgfm6azhIGJYYD0/PrrZJgFQt7Mx/6dqBVDOhp1BxuBGqSb76
+        sjt8SKx3oD/70adAcvaXcuVv21tdea7AT3jmjKr7bqTcffVQ2TB2xp7gXobogPX+tXkwk23Lp0Ul
+        wuTVrlcr5GbBKmT8Il+OHz6B8NSLJOaqhPFqTTl2CU8WPNasrVYnsyd4J0WfEl9+5eCf3dErJ
+        c8xMA0I3BVV5D4ykjYCpsOxnwd9qbcI3vT/X9tPQr74yxNW4zQWJ/OvPC772ov6B9vfpuoRpj
+        wvx81EtMWdl9rTVUuEr1k1Uo7HBxfmM48GGuHXlzSuHC3G81LZ0Tr6Uc0axQP3tz1WyYiX9
+        luB4fNiAVxlzLVL7vBVFHPHjYxajDD2IUiS9QgxbI7RgPr33a88UiKWeXfY3H8UFr3W8HO3u7
+        wdxttMHi/KXKPhxEgcfk40topNS+BsTcHVPs4L9IamF6QQDiJsy/VeMena6sQ3sr6g=="
+        }
+
+        aepList will contain below format after decryption
+        "aepList": [
+        {
+          "aepNumber": "5345346",
+          "aepName": "AEP Name",
+          "aepDesignation": "RD",
+          "aepGender": "M/F/U",
+          "aepPhoto": "base64 encoded string",
+          "aepType": "TEMP/PERMANANT",
+          "transactionType": "ADD/UPDATE/DELETE",
+          "userId": "111111",
+          "status": "ACTIVE/REVOKE/SUSPEND",
+          "validaityFrom": "date",
+          "validaityTo": "date",
+          "faceEmbeddings": " base64 encoded string",
+          "airportId": "HYD",
+          "terminals": [
+          {
+             "terminal": "Cargo",
+             "zones": [
+             {
+                "zone": "A",
+                “deviceId”:[1,2,3]
+             },
+             {
+                "zone": "D",
+                “deviceId”:[1,2,3]
+             }]
+          }]
+       }]
+
+
+TCS – BCAS Internal                         Page 6 of 16
+
+===== PHYSICAL PDF PAGE 8 =====
+2.1.2. Request Field Descriptions
+ Field Name           Type            Mandatory    Description
+
+ vendorId             String          Yes          Unique identifier of the device vendor receiving
+                                                   the AEP data payload.
+
+ requestId            String          Yes          Unique request reference used for tracking,
+                                                   audit, and idempotency.
+
+ recordCount          Integer         Yes          Total number of AEP records included in the
+                                                   current payload.
+
+ aepList              List            Yes          List of one or more AEP records to be
+                                                   synchronized.
+
+ aepNumber            String          Yes          Unique Airport Entry Pass number assigned to
+                                                   the individual.
+
+ aepName              String          No           Full name of the AEP holder as recorded in the
+                                                   system.
+
+ aepDesignation       String          No           Designation or role of the AEP holder.
+
+ aepGender            String          No           Gender code of the AEP holder; expected
+                                                   values are M, F, or U.
+
+ aepPhoto             String          No           Base64-encoded photograph of the AEP holder
+                      (Base64)                     for device-side verification.
+
+ aepType              String          Yes          Type of AEP issued, such as temporary or
+                                                   permanent. Mandatory for ADD.
+
+ transactionType      String          Yes          Operation to be performed on the vendor side,
+                                                   such as ADD, UPDATE
+
+ userId               String          Yes          Internal user identifier associated with the AEP
+                                                   holder. Mandatory for ADD.
+
+ status               String          Yes          Current pass status, such as ACTIVE,
+                                                   REVOKE, or SUSPEND. Mandatory for ADD &
+                                                   UPDATE.
+
+ validityFrom         LocalDateTime   Yes          Start date from which the AEP is valid for
+                                                   access.
+                                                   Mandatory for ADD & UPDATE.
+
+ validityTo           LocalDateTime   Yes          End date until which the AEP remains valid.
+                                                   Mandatory for ADD & UPDATE.
+
+ faceEmbeddings       String          Yes          Base64-encoded biometric face template used
+                      (Base64)                     for face-based authentication. Mandatory for
+                                                   ADD.
+
+
+
+
+TCS – BCAS Internal                         Page 7 of 16
+
+===== PHYSICAL PDF PAGE 9 =====
+airport                  String             Yes           Airport code for which the AEP access
+                                                           permissions are applicable. Mandatory for ADD.
+
+ terminals                List               Yes           List of terminals and zones to which the AEP
+                                                           holder has access. – This is not mandatory for
+                                                           revoke or suspended. Mandatory for ADD.
+
+ terminal                 String             Yes           Terminal name or code where access is
+                                                           permitted.
+
+ zones                    List               Yes           List of zones within the terminal that are
+                                                           authorized for the AEP holder.
+
+ zone                     String             Yes           Specific zone code or identifier permitted for the
+                                                           AEP holder.
+
+ deviceId                 String             Yes           Comma separated devices list
+
+          2.1.3. Sample Response
+          {
+              "requestId": "req001",
+              "status": "SUCCESS",
+              "errorCode": "",
+              "errorMessage": ""
+          }
+          2.1.4. Response Field Descriptions
+ Field Name            Type      Mandatory   Description
+
+ requestId             String    Yes         Echoes the request identifier received in the API call for
+                                             traceability.
+
+ status                String    Yes         Overall processing result of the request, typically SUCCESS
+                                             or FAILURE.
+
+ errorCode             String    No          Application or validation error code          returned    when
+                                             processing fails; blank on success.
+
+ errorMessage          String    No          Human-readable error description explaining the cause of
+                                             failure; blank on success.
+
+
+
+
+2.2. setFRSSDK
+TCS Local server application calls this vendor API to push the TCS FRS latest SDK
+          2.2.1. Sample Request
+          {
+            "requestId": "req002",
+            "sdkDetails":
+          "v50OzLJKqKtbhSRVxSDjy6Kja6prW9junw2/nqezUyLasVDTxuj85fAeUzRctTTKZsaPZatJtoB
+          4TQ=="
+          }
+
+TCS – BCAS Internal                                Page 8 of 16
+
+===== PHYSICAL PDF PAGE 10 =====
+sdkDetails with get below data after decryption
+          “sdkDetails”:
+           {
+             "sdkVersion": "SDK1.0.5",
+             "sdkFilepath": ""
+           }
+
+
+          2.2.2. Request Field Descriptions
+ Field Name          Type       Mandatory    Description
+
+ requestId           String     Yes          Unique identifier for the SDK push request.
+
+ sdkVersion          String     Yes          Version of the TCS FRS SDK package being shared with the
+                                             vendor server to run in device
+
+ sdkFilepath         String     No           File path, package location, or repository reference from where
+                                             the SDK can be accessed or downloaded.
+
+          2.2.3. Sample Response
+          {
+              "requestId": "req002",
+               "status": "SUCCESS",
+              "errorCode": "",
+              "errorMessage": ""
+          }
+          2.2.4. Response Field Descriptions
+ Field Name            Type      Mandatory      Description
+
+ requestId             String    Yes            SDK push request identifier for tracking.
+
+ status                String    Yes            Indicates whether the SDK push request was processed
+                                                successfully.
+
+ errorCode             String    No             Error code returned if the SDK push fails.
+
+ errorMessage          String    No             Detailed message describing the failure reason, if any.
+
+
+
+2.3.                 setDeviceFirmware
+TCS Local server application calls this vendor API to push the Vendor Firmware
+          2.3.1. Sample Request
+          {
+              "requestId": "req002",
+              "firwareVersion": "V 1.0.5",
+              "firmwareFilepath": ""
+          }
+
+
+
+
+TCS – BCAS Internal                                 Page 9 of 16
+
+===== PHYSICAL PDF PAGE 11 =====
+2.3.2. Request Field Descriptions
+ Field Name               Type      Mandatory   Description
+
+ requestId                String    Yes         Unique identifier for the firmware push request.
+
+ firwareVersion           String    Yes         Version of the firmware package being pushed to the
+                                                vendor server.
+
+ firmwareFilepath         String    No          File path or package location of the firmware binary to be
+                                                applied.
+
+          2.3.3. Sample Response
+          {
+              "requestId": "req002",
+               "status": "SUCCESS",
+              "errorCode": "",
+              "errorMessage": ""
+          }
+
+          2.3.4. Response Field Descriptions
+ Field Name           Type     Mandatory   Description
+
+ requestId            String   Yes         Echoes the firmware request identifier sent in the request.
+
+ status               String   Yes         Indicates whether the firmware metadata was accepted
+                                           successfully.
+
+ errorCode            String   No          Error code returned if processing fails.
+
+ errorMessage         String   No          Human-readable message describing the error condition.
+
+2.4.                setEncryptionKey
+TCS Local server application calls this vendor API to push the encryption details
+          2.4.1. Sample Request
+          {
+            "requestId": "req006",
+            "keyDetails":
+          "k055M+fmL/LckaystXXlk1bB6O7pxG5jM7nGV7c/e5ffMW2DCc2RrptnywsJdpdkCyOy+pHn9
+          OICt8vsvisaix5yc9OwIIbwheKNxHIMiOmSLrKw2peKBWZVatX/WPPV6a2ql58e2/m5A78snJe
+          UZGpi6r7k1CVn1ZjOx/mGa+/vynJNTRj1PN7BqX1S336Gzd4="
+          }
+
+          keyDetails will get below details after decryption
+          "keyDetails": {
+              "keyVersion": "LOC_SER_1",
+              "keyType": "Public/Secret/KEK",
+              "key": "HJSHD8oBSHABHS##@$@$n",
+              "encryptionType": "SHA256WIthRSA"
+           }
+
+
+
+
+TCS – BCAS Internal                             Page 10 of 16
+
+===== PHYSICAL PDF PAGE 12 =====
+2.4.2. Request Field Descriptions
+ Field Name             Type      Mandatory    Description
+
+ requestId              String    Yes          Unique identifier for the encryption key synchronization
+                                               request.
+
+ key                    String    Yes          Shared Key to user for Encryption or to Verify the sign
+
+ encryptionType         String    Yes          Encryption algorithm or standard applicable to the supplied
+                                               key, for example AES 256.
+
+ keyType                String    Yes          Whether its senders public key, Symmetric Key or Key
+                                               Encryption Key
+
+ keyVersion             String    Yes          Unique Identifier for respective key version
+
+          2.4.3. Sample Response
+          {
+              "requestId": "req006",
+               "status": "SUCCESS",
+              "errorCode": "",
+              "errorMessage": ""
+          }
+          2.4.4. Response Field Descriptions
+ Field Name           Type       Mandatory    Description
+
+ requestId            String     Yes          Echoes the encryption synchronization request identifier.
+
+ status               String     Yes          Indicates whether the encryption details were accepted
+                                              successfully.
+
+ errorCode            String     No           Error code returned when the request cannot be processed.
+
+ errorMessage         String     No           Description of the processing or validation error, if any.
+
+
+
+2.5.                setDeviceDetails
+TCS Local server application calls this vendor API to push the device details
+          2.5.1. Sample Request
+          {
+            "requestId": "req006",
+            "vendorId": "V001",
+            "devices”:
+          pE8O0pOPvEoLXC4Pntg68Tz5HfEqFRbF0nu1zl18lMWa3NH8WMNAiW9FBI/JZqsGgGhgPT
+          bCD6JvBCwEwF3y5qTwZGveXjMDzF/PfMfFjG8c23F6DQCdhB6DY0bl/4SQ6X5s/O4yLhbPO
+          Vqqm0XD+551iIRhish9t92Bn7yNLrmZUCgXrrjEQcjaHQOpPjXogUEDd/tb1mOC7rkDOviHRm
+          aZbfeJU5lftKeVCuTL5CHdEEeiRSArCWLZlVSFmkWUDVN8dCuCi6Dan71TdSb8WdxWkV3
+          2XCSpp5Wgc5xRxSWESrLIhI+tK/7+nNR6XAN8Wry/Rg==”
+          }
+
+
+
+TCS – BCAS Internal                              Page 11 of 16
+
+===== PHYSICAL PDF PAGE 13 =====
+Devices will get below data after decryption
+        "devices": [
+           {
+             "deviceId": "DEV-ACS-001",
+             “deviceCode”:”638321eca21bf0a”,
+             "deviceName": "Main Entry ACS Panel",
+             "deviceType": "ACCESS_CONTROLLER",
+             "deviceCategory": "ACCESS_CONTROL",
+             “airport”:”HYD”
+             "terminal": "T1",
+             "zone": "A",
+             "deviceStatus": "ACTIVE/INACTIVE/OFFLINE/MAINTENANCE",
+             "updatedDateTime":                      "2026-05-11                             11:15:00Z",
+             "punchMode": "IN/OUT"
+           }
+         ]
+
+
+        2.5.2. Request Field Descriptions
+ Field Name             Type            Mandatory      Description
+
+ requestId              String          Yes            Unique identifier for the     device     details
+                                                       synchronization request.
+
+ vendorId               String          Yes            Unique vendor identification number
+
+ devices                List            Yes            List of devices
+
+ deviceId               String          Yes            Unique device Id(Unique id of TCS Server)
+
+ deviceCode             String          Yes            Unique Vendor Machine Code
+
+ deviceName             String          Yes            Device name
+
+ deviceType             String          Yes            Type of the device
+
+ deviceCategory         String          Yes            Category of the device
+
+ airport                String          Yes            Airport Id
+
+ terminal               String          Yes            To which terminal device is configured
+
+ zone                   String          Yes            To which zone device is configured
+
+ deviceStatus           String          Yes            Status of the device
+
+ updatedDateTime        LocalDateTime   Yes            Updated time
+
+ PunchMode              String          Yes            Type of punch action performed by the user
+                                                       such as IN or OUT.
+
+        2.5.3. Sample Response
+        {
+             "requestId": "req001",
+            "status": "SUCCESS",
+
+
+TCS – BCAS Internal                           Page 12 of 16
+
+===== PHYSICAL PDF PAGE 14 =====
+"errorCode": "BCAS0001",
+               "errorMessage": ""
+          }
+
+          2.5.4. Response Field Descriptions
+ Field Name           Type     Mandatory   Description
+
+ requestId            String   Yes         Echoes the device details synchronization request identifier.
+
+ status               String   Yes         Indicates whether the device details payload was accepted
+                                           successfully.
+
+ errorCode            String   No          Error code returned if validation or processing fails.
+
+ errorMessage         String   No          Detailed error message explaining the failure.
+
+2.6. syncDeviceAccessLogs
+Device vendor application calls TCS Local server application API to sync the device access logs.
+          2.6.1. Sample Request
+          {
+              "vendorId":"V001",
+          "requestId": "REQ-20250610-001",
+              "requestIdentifire":"bcasterminal",
+              "serviceName": "syncDeviceAccessLogs",
+            "logs”:
+          “mkYwBECefptmHS69WVywZjpuxN4rgrul/PeVksKAnMxx+EaqcJRlvYdL7W/oDi8wdxHrrkhwL
+          UW5EyYUwQfHVfovuoYtKL402QtbnDQmOOlnA4DbUNRkgvkI5W8m3k/T2fOvzZGyUUFmbJ
+          jnIUPwDJ18VlIjdPe3HTrm01eMIe1n+WrBsrcvNmSTyL9AK84l3z665ieMRgnOQRx4f/86h6LS
+          YIMtViDGBJKrSSYPB4KqeqrwMPPjpqYA1Dzd7e3zVe7ywinXoTVY1/1k3ZQg5vc3drSb1x4A
+          BilyE+6ccOT22A5qwqB1hWCapVRC+r6RR4+52KvMNKQ3EOfyWD1iTMvo0fHZnGaalI2/Ri
+          WLzJyAArLLgXmnXW/5qWiPurLNgsHleAOcwegrJhTeWMMSvlmjx2pugLS7o2k47QR0AXnh
+          N63K”
+          }
+
+          logs will be below data after decryption
+          "logs": [
+             {
+               "txnId": "101",
+               "deviceCode": "638321eca21bf0a",
+               "deviceSerialNo": "443",
+               "eventTime": "2025-05-01T10:30:00",
+               "eventType": "IN/OUT",
+               "terminal": "T1",
+               "zone": "A",
+               "doorId": "d1",
+               "aep": "686423",
+               "decision": "GRANTED/DENIED",
+               "matchScore": "686423",
+               "denyReason": "reason for denial if access is not granted",
+               "punchType": "FACE_AND_QR / QR"
+             }
+
+TCS – BCAS Internal                            Page 13 of 16
+
+===== PHYSICAL PDF PAGE 15 =====
+]
+
+
+         2.6.2. Request Field Descriptions
+ Field Name           Type       Mandatory     Description
+
+ vendorId             String     Yes           Unique identifier of the vendor sending device
+                                               access logs.
+ requestId            String     Yes           Unique id of the request
+
+
+ requestIdentifire    String     Yes           It will require to identify from where request
+                                               comes. It will be static value of bcasterminal
+ serviceName          String     Yes           It will be service name going to call. For this api
+                                               it will be syncDeviceAccessLogs
+
+ logs                 List       Yes           List of access log entries captured by the vendor
+                                               devices.
+
+ txnId                String     Yes           Unique transaction identifier for the individual
+                                               access event.
+
+ deviceCode           String     Yes           Logical identifier of the device that captured the
+                                               event.(Vendor device unique id)
+
+ deviceSerialNo       String     Yes           Manufacturer or system serial number of the
+                                               device.
+
+ eventTime            DateTime   Yes           Date and time at which the access event
+                                               occurred.
+
+ eventType            String     Yes           Direction of movement or access event type,
+                                               such as IN or OUT.
+
+ terminal             String     Yes           Terminal name or code associated with the
+                                               access event.
+
+ zone                 String     Yes           Zone identifier where the event was recorded.
+
+ doorId               String     Yes           Door or gate identifier through which access was
+                                               attempted.
+
+ aep                  String     Yes           AEP number of the individual associated with the
+                                               access attempt.
+
+ decision             String     Yes           Final access decision returned by the device,
+                                               such as GRANTED or DENIED.
+
+ matchScore           Number     No            Biometric or rule-matching score produced
+                                               during authentication.
+
+ denyReason           String     No            Reason access was denied when the decision is
+                                               failure.
+
+
+
+
+TCS – BCAS Internal                    Page 14 of 16
+
+===== PHYSICAL PDF PAGE 16 =====
+punchType                 String             Yes           Authentication mode used for the event, such as
+                                                            FACE_AND_QR or QR.
+
+          2.6.3. Sample Response
+          {
+                  "status":                                                                      "SUCCESS",
+                  "requestId": "REQ-20250610-001",
+                  "errorCode": "BCAS0001",
+                  "errorMessage": "",
+          }
+          2.6.4. Response Field Descriptions
+ Field Name              Type     Mandatory   Description
+
+ status                  String   Yes         Indicates whether the access logs were received and
+                                              processed successfully.
+
+ requestId               String   Yes         Unique id of the request
+
+ errorCode               String   No          Error code returned if access log synchronization fails.
+
+ errorMessage            String   No          Error description explaining the reason for failure, if any.
+
+
+
+2.7. syncDeviceAlerts
+Device vendor application calls TCS Local server application API to sync the device alerts.
+          2.7.1. Sample Request
+          {
+              "vendorId": "V001",
+              "transactionId": "TXN-20260511-001",
+               "requestIdentifire":"bcasterminal",
+               "serviceName": "syncDeviceAlerts",
+              "eventDetails":
+              "aE+1UW7shlgJmOgrmUiY8YVBg4bur4sTcV3pJgFNSA1qf9ThwgO59zQXMKkt4npWfjyMa
+              hhbXlBsjJaHNde9h/Fe0DD+Y7Pmf3rTq1+1IP+bD2aaGqR6tOdQi+aXtOcXDZYh7Brhn+m5q
+              o3klRVA799JIG4JmHnjJlTwa1OmUz8I12SExVr34humayBAG1kCJcAkwJpxSL+YgXw1L9D
+              ZSoi3e94YF8HM9lpMT7NGU9zPUwqaz2IVZ9GS6MGSmGhfIr2mBGydu6LIIHO4+9GNa/V
+              NClVPqUkfU2TF5/GuNUS39SmjwAOYQ03swP8nc9o8+clqD1kR/leufuzhIuMp1zOC1wAM/A
+              LEi7MzvIs="
+              }
+
+
+          eventDetails will get below details after decryption
+          “eventDetails” : {
+          "airport": "HYD",
+           "deviceCode": "638321eca21bf0a",
+           "terminal": "T1",
+           "zone": "A",
+           "deviceSerialNo": "443",
+           "eventTime": ""2025-05-01T10:30:00"",
+
+
+TCS – BCAS Internal                                 Page 15 of 16
+
+===== PHYSICAL PDF PAGE 17 =====
+"alertType": "AL001/AL002",
+            "alertDes
+<truncated 45980 bytes>
+
+NOTE: The output was truncated because it was too long. Use a more targeted query or a smaller range to get the information you need.

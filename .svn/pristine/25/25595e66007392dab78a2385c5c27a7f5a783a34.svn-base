@@ -1,0 +1,174 @@
+package com.dgca.bcas.security;
+
+import java.nio.charset.StandardCharsets;
+import java.security.SecureRandom;
+import java.util.Base64;
+
+import javax.crypto.Cipher;
+import javax.crypto.spec.GCMParameterSpec;
+import javax.crypto.spec.SecretKeySpec;
+
+import org.springframework.stereotype.Component;
+
+@Component
+public class AesEncryptionService implements KeyCipherService{
+
+    private static final String AES_ALGORITHM = "AES";
+    private static final String AES_TRANSFORMATION = "AES/GCM/NoPadding";
+
+    private static final int GCM_TAG_LENGTH = 128;
+    private static final int IV_LENGTH = 12;
+
+    /*
+     * 32 characters = 256-bit key.
+     * Keep this same key for both encryption and decryption.
+     */
+    private static final String SECRET_KEY = "MySuperSecretKey1234567890123456";
+//    private static final String SECRET_KEY = "M9WYTl8WLXy8Y0+3tcHsxIb9OGqFlBpuInVUClHDuQo=";
+
+
+    private final SecureRandom secureRandom = new SecureRandom();
+
+    public String encrypt(String plainText) {
+        try {
+            if (plainText == null) {
+                return null;
+            }
+
+            byte[] iv = new byte[IV_LENGTH];
+            secureRandom.nextBytes(iv);
+
+            SecretKeySpec secretKeySpec = new SecretKeySpec(
+                    SECRET_KEY.getBytes(StandardCharsets.UTF_8),
+                    AES_ALGORITHM
+            );
+
+            Cipher cipher = Cipher.getInstance(AES_TRANSFORMATION);
+            GCMParameterSpec gcmParameterSpec = new GCMParameterSpec(GCM_TAG_LENGTH, iv);
+
+            cipher.init(Cipher.ENCRYPT_MODE, secretKeySpec, gcmParameterSpec);
+
+            byte[] encryptedBytes = cipher.doFinal(plainText.getBytes(StandardCharsets.UTF_8));
+
+            /*
+             * Store IV + encrypted data together because IV is needed for decryption.
+             */
+            byte[] encryptedDataWithIv = new byte[IV_LENGTH + encryptedBytes.length];
+
+            System.arraycopy(iv, 0, encryptedDataWithIv, 0, IV_LENGTH);
+            System.arraycopy(encryptedBytes, 0, encryptedDataWithIv, IV_LENGTH, encryptedBytes.length);
+
+            return Base64.getEncoder().encodeToString(encryptedDataWithIv);
+
+        } catch (Exception ex) {
+            throw new RuntimeException("Error occurred while encrypting data", ex);
+        }
+    }
+
+    public String decrypt(String encryptedText) {
+        try {
+            if (encryptedText == null) {
+                return null;
+            }
+
+            byte[] encryptedDataWithIv = Base64.getDecoder().decode(encryptedText);
+
+            byte[] iv = new byte[IV_LENGTH];
+            byte[] encryptedBytes = new byte[encryptedDataWithIv.length - IV_LENGTH];
+
+            System.arraycopy(encryptedDataWithIv, 0, iv, 0, IV_LENGTH);
+            System.arraycopy(encryptedDataWithIv, IV_LENGTH, encryptedBytes, 0, encryptedBytes.length);
+
+            SecretKeySpec secretKeySpec = new SecretKeySpec(
+                    SECRET_KEY.getBytes(StandardCharsets.UTF_8),
+                    AES_ALGORITHM
+            );
+
+            Cipher cipher = Cipher.getInstance(AES_TRANSFORMATION);
+            GCMParameterSpec gcmParameterSpec = new GCMParameterSpec(GCM_TAG_LENGTH, iv);
+
+            cipher.init(Cipher.DECRYPT_MODE, secretKeySpec, gcmParameterSpec);
+
+            byte[] decryptedBytes = cipher.doFinal(encryptedBytes);
+
+            return new String(decryptedBytes, StandardCharsets.UTF_8);
+
+        } catch (Exception ex) {
+            throw new RuntimeException("Error occurred while decrypting data", ex);
+        }
+    }
+    public String encryptWithKey(
+            String plainText,
+            String secretKey) {
+
+        try {
+            byte[] decodedSecretKey =
+                    Base64.getDecoder().decode(secretKey);
+
+            if (decodedSecretKey.length != 32) {
+                throw new IllegalArgumentException(
+                        "Invalid AES key length. Expected 32 bytes, got "
+                                + decodedSecretKey.length
+                );
+            }
+
+            byte[] iv = new byte[IV_LENGTH];
+            secureRandom.nextBytes(iv);
+
+            SecretKeySpec secretKeySpec =
+                    new SecretKeySpec(
+                            decodedSecretKey,
+                            AES_ALGORITHM
+                    );
+
+            Cipher cipher =
+                    Cipher.getInstance(AES_TRANSFORMATION);
+
+            GCMParameterSpec gcmParameterSpec =
+                    new GCMParameterSpec(
+                            GCM_TAG_LENGTH,
+                            iv
+                    );
+
+            cipher.init(
+                    Cipher.ENCRYPT_MODE,
+                    secretKeySpec,
+                    gcmParameterSpec
+            );
+
+            byte[] encryptedBytes =
+                    cipher.doFinal(
+                            plainText.getBytes(StandardCharsets.UTF_8)
+                    );
+
+            byte[] encryptedDataWithIv =
+                    new byte[IV_LENGTH + encryptedBytes.length];
+
+            System.arraycopy(
+                    iv,
+                    0,
+                    encryptedDataWithIv,
+                    0,
+                    IV_LENGTH
+            );
+
+            System.arraycopy(
+                    encryptedBytes,
+                    0,
+                    encryptedDataWithIv,
+                    IV_LENGTH,
+                    encryptedBytes.length
+            );
+
+            return Base64.getEncoder()
+                    .encodeToString(encryptedDataWithIv);
+
+        } catch (Exception ex) {
+            throw new RuntimeException(
+                    "Error occurred while encrypting data using supplied key",
+                    ex
+            );
+        }
+    }
+}
+

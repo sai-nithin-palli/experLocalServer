@@ -1,0 +1,5018 @@
+=========================================================
+           COMPLETE CHANGED / NEW FILES LIST             
+=========================================================
+
+----- FILE: pom.xml [MODIFIED] -----
+
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <groupId>com.dgca</groupId>
+    <artifactId>bcas</artifactId>
+    <version>0.0.7-RC5</version>
+    <name>frdac-localserver</name>
+    <description>FRDAC Local Server - Spring Boot 3.3.x / Java 21 / PostgreSQL</description>
+
+    <parent>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-parent</artifactId>
+        <version>3.3.6</version>
+        <relativePath/>
+    </parent>
+
+    <properties>
+        <java.version>21</java.version>
+        <hypersistence.version>3.8.2</hypersistence.version>
+        <lombok.version>1.18.36</lombok.version>
+    </properties>
+
+    <dependencies>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-web</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-data-jpa</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-security</artifactId>
+        </dependency>
+
+        <dependency>
+            <groupId>org.postgresql</groupId>
+            <artifactId>postgresql</artifactId>
+            <scope>runtime</scope>
+        </dependency>
+
+        <dependency>
+            <groupId>org.flywaydb</groupId>
+            <artifactId>flyway-core</artifactId>
+        </dependency>
+
+        <dependency>
+            <groupId>io.hypersistence</groupId>
+            <artifactId>hypersistence-utils-hibernate-63</artifactId>
+            <version>${hypersistence.version}</version>
+        </dependency>
+
+        <dependency>
+            <groupId>org.projectlombok</groupId>
+            <artifactId>lombok</artifactId>
+            <version>${lombok.version}</version>
+            <optional>true</optional>
+        </dependency>
+
+	    <dependency>
+	        <groupId>org.springframework.boot</groupId>
+	        <artifactId>spring-boot-starter-validation</artifactId>
+	    </dependency>
+
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+        
+        <dependency>
+		    <groupId>com.github.ulisesbocchio</groupId>
+		    <artifactId>jasypt-spring-boot-starter</artifactId>
+		    <version>4.0.4</version>
+		</dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-maven-plugin</artifactId>
+                <executions>
+	                <execution>
+	                    <goals>
+	                        <goal>repackage</goal>
+	                    </goals>
+	                </execution>
+	            </executions>
+            </plugin>
+            
+            
+ 		<plugin>
+            <groupId>org.apache.maven.plugins</groupId>
+            <artifactId>maven-assembly-plugin</artifactId>
+            <version>3.7.1</version>
+            <executions>
+                <execution>
+                    <id>make-deployable-zip</id>
+                    <phase>package</phase>
+                    <goals>
+                        <goal>single</goal>
+                    </goals>
+                    <configuration>
+                        <descriptors>
+                            <descriptor>src/assembly/deploy.xml</descriptor>
+                        </descriptors>
+                        <finalName>${project.artifactId}-${project.version}-deploy</finalName>
+                        <appendAssemblyId>false</appendAssemblyId>
+                    </configuration>
+                </execution>
+            </executions>
+        </plugin>
+
+            
+
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-compiler-plugin</artifactId>
+                <configuration>
+                    <source>${java.version}</source>
+                    <target>${java.version}</target>
+                    <annotationProcessorPaths>
+                        <path>
+                            <groupId>org.projectlombok</groupId>
+                            <artifactId>lombok</artifactId>
+                            <version>${lombok.version}</version>
+                        </path>
+                    </annotationProcessorPaths>
+                </configuration>
+                <dependencies>
+                    <dependency>
+                        <groupId>org.projectlombok</groupId>
+                        <artifactId>lombok</artifactId>
+                        <version>${lombok.version}</version>
+                    </dependency>
+                </dependencies>
+            </plugin>
+        </plugins>
+    </build>
+</project>
+
+
+----- FILE: src/main/java/com/dgca/bcas/config/RestTemplateConfig.java [MODIFIED] -----
+
+package com.dgca.bcas.config;
+
+import java.time.Duration;
+
+import org.springframework.boot.web.client.RestTemplateBuilder;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.web.client.RestTemplate;
+
+@Configuration
+public class RestTemplateConfig {
+
+    @Bean
+    public RestTemplate restTemplate(RestTemplateBuilder builder) {
+        return builder
+                .setConnectTimeout(Duration.ofSeconds(5))
+                .setReadTimeout(Duration.ofSeconds(15))
+                .build();
+    }
+}
+
+
+----- FILE: src/main/java/com/dgca/bcas/constants/ErrorCodes.java [MODIFIED] -----
+
+package com.dgca.bcas.constants;
+
+public class ErrorCodes {
+	
+	public static final String REST_API_SUCCESS = "BCAS0001";
+	
+	public static final String REQUEST_VALIDATION_ERROR = "BCAS0100";
+	public static final String RECORD_COUNT_MISMATCH = "BCAS0101";
+	public static final String FAILED_TO_SAVE_PAYLOAD = "BCAS0102";
+	public static final String FAILED_TO_CREATE_INBOX_ENTRY = "BCAS0103";
+	public static final String DATABASE_CONSTRAINT_VIOLATION = "BCAS0104";
+	public static final String INTERNAL_PROCESSING_ERROR = "BCAS0105";
+	public static final String MALFORMED_REQUEST = "BCAS0106";
+	public static final String JPA_SYSTEM_ERROR = "BCAS0107";
+	public static final String RESOURCE_NOT_FOUND = "BCAS0108";
+	public static final String BAD_REQUEST = "BCAS0109";
+	public static final String METHOD_NOT_ALLOWED = "BCAS0110";
+	
+	public static final String INVALID_TRANSACTION_TYPE = "BCAS0111";
+	public static final String AEP_ALREADY_EXISTS = "BCAS0112";
+	public static final String AEP_NOT_FOUND = "BCAS0113";
+	public static final String TERMINAL_NOT_FOUND = "BCAS0114";
+	public static final String ZONE_NOT_FOUND = "BCAS0115";
+	public static final String INVALID_AEP_STATUS = "BCAS0116";
+
+	public static final String UNKNOWN_SIGNING_KEY_VERSION = "BCAS0117";
+	public static final String UNKNOWN_SECRET_KEY_VERSION = "BCAS0118";
+	public static final String KEY_VERSION_CONFLICT = "BCAS0119";
+	public static final String KEY_DECRYPTION_FAILED = "BCAS0120";
+
+}
+
+
+----- FILE: src/main/java/com/dgca/bcas/controller/MockCentralController.java [MODIFIED] -----
+
+package com.dgca.bcas.controller;
+
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import com.dgca.bcas.dto.response.AccessLogCentralSyncResponse;
+import com.dgca.bcas.enums.KeySource;
+import com.fasterxml.jackson.databind.JsonNode;
+
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+
+@Slf4j
+@RestController
+@RequestMapping("/restService/mock-central")
+@RequiredArgsConstructor
+@ConditionalOnProperty(name = "mock.enabled", havingValue = "true")
+public class MockCentralController {
+
+    private final MockResponseFactory mockResponseFactory;
+
+    @PostMapping("/access-logs")
+    public ResponseEntity<AccessLogCentralSyncResponse> accessLogs(@RequestBody JsonNode body) {
+        return mockResponseFactory.centralReply("access-logs", body, KeySource.LOCAL_SERVER);
+    }
+
+    @PostMapping("/security-logs")
+    public ResponseEntity<AccessLogCentralSyncResponse> securityLogs(@RequestBody JsonNode body) {
+        return mockResponseFactory.centralReply("security-logs", body, KeySource.LOCAL_SERVER);
+    }
+
+    @PostMapping("/device-heartbeat")
+    public ResponseEntity<AccessLogCentralSyncResponse> deviceHeartbeat(@RequestBody JsonNode body) {
+        return mockResponseFactory.centralReply("device-heartbeat", body, KeySource.LOCAL_SERVER);
+    }
+
+    @PostMapping("/device-key-sync")
+    public ResponseEntity<AccessLogCentralSyncResponse> deviceKeySync(@RequestBody JsonNode body) {
+        return mockResponseFactory.centralReply("device-key-sync", body, KeySource.LOCAL_SERVER);
+    }
+
+    @PostMapping("/update-device-status")
+    public ResponseEntity<AccessLogCentralSyncResponse> updateDeviceStatus(@RequestBody JsonNode body) {
+        return mockResponseFactory.centralReply("update-device-status", body, KeySource.LOCAL_SERVER);
+    }
+
+    @PostMapping("/set-encryption-key")
+    public ResponseEntity<AccessLogCentralSyncResponse> setEncryptionKey(@RequestBody JsonNode body) {
+        return mockResponseFactory.centralReply("set-encryption-key", body, KeySource.LOCAL_SERVER);
+    }
+}
+
+
+----- FILE: src/main/java/com/dgca/bcas/controller/MockDeviceController.java [MODIFIED] -----
+
+package com.dgca.bcas.controller;
+
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import com.dgca.bcas.dto.response.AccessLogCentralSyncResponse;
+import com.dgca.bcas.enums.KeySource;
+import com.fasterxml.jackson.databind.JsonNode;
+
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+
+@Slf4j
+@RestController
+@RequestMapping("/restService/mock-device")
+@RequiredArgsConstructor
+@ConditionalOnProperty(name = "mock.enabled", havingValue = "true")
+public class MockDeviceController {
+
+    private final MockResponseFactory mockResponseFactory;
+
+    @PostMapping("/setBulkAEPData")
+    public ResponseEntity<AccessLogCentralSyncResponse> setBulkAEPData(@RequestBody JsonNode body) {
+        return mockResponseFactory.deviceReply("setBulkAEPData", body, KeySource.LOCAL_SERVER);
+    }
+
+    @PostMapping("/setDeviceDetails")
+    public ResponseEntity<AccessLogCentralSyncResponse> setDeviceDetails(@RequestBody JsonNode body) {
+        return mockResponseFactory.deviceReply("setDeviceDetails", body, KeySource.LOCAL_SERVER);
+    }
+
+    @PostMapping("/setEncryptionKey")
+    public ResponseEntity<AccessLogCentralSyncResponse> setEncryptionKey(@RequestBody JsonNode body) {
+        return mockResponseFactory.deviceReply("setEncryptionKey", body, KeySource.LOCAL_SERVER);
+    }
+}
+
+
+----- FILE: src/main/java/com/dgca/bcas/controller/MockResponseFactory.java [NEW] -----
+
+package com.dgca.bcas.controller;
+
+import java.nio.charset.StandardCharsets;
+import java.security.Signature;
+import java.util.Base64;
+
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.stereotype.Component;
+
+import com.dgca.bcas.constants.ErrorCodes;
+import com.dgca.bcas.constants.SecurityConstants;
+import com.dgca.bcas.dto.response.AccessLogCentralSyncResponse;
+import com.dgca.bcas.enums.KeySource;
+import com.dgca.bcas.security.KeyManagementService;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectWriter;
+
+import jakarta.servlet.http.HttpServletRequest;
+import lombok.extern.slf4j.Slf4j;
+
+@Slf4j
+@Component
+@ConditionalOnProperty(name = "mock.enabled", havingValue = "true")
+public class MockResponseFactory {
+
+    private static final String MODE_SUCCESS = "SUCCESS";
+    private static final String MODE_FAILED = "FAILED";
+    private static final String MODE_BAD_REQUEST = "400";
+
+    private final HttpServletRequest httpServletRequest;
+    private final KeyManagementService keyManagementService;
+    private final ObjectWriter canonicalJsonWriter;
+
+    // Explicit constructor: Lombok does not copy @Qualifier onto generated constructor params.
+    public MockResponseFactory(
+            HttpServletRequest httpServletRequest,
+            KeyManagementService keyManagementService,
+            @Qualifier("canonicalJsonWriter") ObjectWriter canonicalJsonWriter) {
+
+        this.httpServletRequest = httpServletRequest;
+        this.keyManagementService = keyManagementService;
+        this.canonicalJsonWriter = canonicalJsonWriter;
+    }
+
+    @Value("${mock.central.mode:SUCCESS}")
+    private String centralMode;
+
+    @Value("${mock.device.mode:SUCCESS}")
+    private String deviceMode;
+
+    public ResponseEntity<AccessLogCentralSyncResponse> centralReply(
+            String endpoint, JsonNode body, KeySource expectedSigner) {
+        return reply("mock-central/" + endpoint, body, expectedSigner, centralMode);
+    }
+
+    public ResponseEntity<AccessLogCentralSyncResponse> deviceReply(
+            String endpoint, JsonNode body, KeySource expectedSigner) {
+        return reply("mock-device/" + endpoint, body, expectedSigner, deviceMode);
+    }
+
+    private ResponseEntity<AccessLogCentralSyncResponse> reply(
+            String endpoint, JsonNode body, KeySource expectedSigner, String mode) {
+
+        String requestId = body != null && body.hasNonNull("requestId")
+                ? body.get("requestId").asText()
+                : null;
+
+        log.info("[MOCK {}] requestId={} mode={} signatureValid={}",
+                endpoint, requestId, mode, verifySignature(body, expectedSigner));
+        
+        try {
+            log.info("[MOCK {}] Payload received:\n{}", endpoint, 
+                    canonicalJsonWriter.writerWithDefaultPrettyPrinter().writeValueAsString(body));
+        } catch(Exception e) {
+            log.error("Failed to print payload", e);
+        }
+
+        return switch (mode == null ? MODE_SUCCESS : mode.trim().toUpperCase()) {
+
+            case MODE_FAILED -> ResponseEntity.ok(
+                    response(requestId, "FAILURE", ErrorCodes.INTERNAL_PROCESSING_ERROR,
+                            "Mock " + endpoint + " validation failure"));
+
+            case MODE_BAD_REQUEST -> ResponseEntity.badRequest().body(
+                    response(requestId, "FAILURE", ErrorCodes.BAD_REQUEST,
+                            "Mock " + endpoint + " rejected the request"));
+
+            case "500" -> ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(
+                    response(requestId, "FAILURE", ErrorCodes.INTERNAL_PROCESSING_ERROR,
+                            "Mock " + endpoint + " is unavailable"));
+
+            default -> ResponseEntity.ok(
+                    response(requestId, MODE_SUCCESS, ErrorCodes.REST_API_SUCCESS, ""));
+        };
+    }
+
+    private AccessLogCentralSyncResponse response(
+            String requestId, String status, String errorCode, String errorMessage) {
+
+        return AccessLogCentralSyncResponse.builder()
+                .requestId(requestId)
+                .status(status)
+                .errorCode(errorCode)
+                .errorMessage(errorMessage)
+                .build();
+    }
+
+    private String verifySignature(JsonNode body, KeySource expectedSigner) {
+
+        String signature = httpServletRequest.getHeader(SecurityConstants.HEADER_SIGNATURE);
+        String keyVersion = httpServletRequest.getHeader(SecurityConstants.HEADER_KEY_VERSION);
+
+        if (signature == null || keyVersion == null) {
+            return "NO_SIGNATURE_HEADERS";
+        }
+
+        try {
+            Signature verifier = Signature.getInstance(SecurityConstants.SIGNATURE_ALGORITHM);
+            verifier.initVerify(keyManagementService.getVerificationPublicKey(
+                    expectedSigner, null, keyVersion));
+            verifier.update(canonicalJsonWriter.writeValueAsString(body)
+                    .getBytes(StandardCharsets.UTF_8));
+
+            return String.valueOf(verifier.verify(Base64.getDecoder().decode(signature)));
+
+        } catch (Exception ex) {
+            // Most often the LOCAL_SERVER PUBLIC key has not been seeded via /addKey yet.
+            return "UNVERIFIABLE (" + ex.getClass().getSimpleName() + ")";
+        }
+    }
+}
+
+
+----- FILE: src/main/java/com/dgca/bcas/dto/request/AccessLogDTO.java [MODIFIED] -----
+
+package com.dgca.bcas.dto.request;
+import jakarta.validation.constraints.NotBlank;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+@Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+public class AccessLogDTO
+{
+		@NotBlank(message = "vendorId must not be blank")
+	    private String vendorId;   
+	
+	 	@NotBlank(message = "requestId must not be blank")
+	    private String requestId;       
+	 	
+	 	@NotBlank(message = "requestIdentifire must not be blank")
+    private String requestIdentifire;       
+	 	
+	 	@NotBlank(message = "serviceName must not be blank")
+    private String serviceName;
+	 	
+	    @NotBlank(message = "Logs must not be null or empty")
+	    private String logs;
+
+//	    @NotEmpty(message = "Logs list must not be null or empty")
+//	    @Size(max = 100, message = "Maximum 100 logs allowed per request")
+//	    private List<LogDTO> logs;
+   
+}
+
+----- FILE: src/main/java/com/dgca/bcas/dto/request/AlertSyncRequestDTO.java [MODIFIED] -----
+
+package com.dgca.bcas.dto.request;
+
+import jakarta.validation.constraints.NotBlank;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+@Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+public class AlertSyncRequestDTO
+{
+    	@NotBlank(message = "vendorId is required")
+	    private String vendorId;  
+	    
+    	@NotBlank(message = "requestIdentifire must not be blank")
+    private String requestIdentifire;       
+	 	
+	 	@NotBlank(message = "serviceName must not be blank")
+    private String serviceName;   
+	 	
+	    @NotBlank(message = "transactionId is required")
+		private String transactionId;
+	    
+	    @NotBlank(message = "eventDetails is required")
+		private String eventDetails;
+
+//		private String airport;
+//		private String deviceCode;
+//		private String terminal;
+//		private String zone;
+//		private String deviceSerialNo;
+//		private LocalDateTime eventTime;
+//		private String alertType;
+//		private String alertDescription;
+//		private String aepNumber;
+//		private String cardNumber;
+}
+
+----- FILE: src/main/java/com/dgca/bcas/dto/request/DecryptedKeyDetailsDTO.java [MODIFIED] -----
+
+package com.dgca.bcas.dto.request;
+
+import com.dgca.bcas.enums.KeyType;
+
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+import lombok.ToString;
+
+@Getter
+@Setter
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+@ToString(exclude = "key")
+public class DecryptedKeyDetailsDTO {
+
+    @NotBlank(message = "keyVersion is required")
+    private String keyVersion;
+
+    @NotBlank(message = "encryptionType is required")
+    private String encryptionType;
+
+    @NotNull(message = "keyType is required")
+    private KeyType keyType;
+
+    @NotBlank(message = "key is required")
+    private String key;
+}
+
+
+----- FILE: src/main/java/com/dgca/bcas/dto/request/DeviceHeartBeatRequestDTO.java [MODIFIED] -----
+
+package com.dgca.bcas.dto.request;
+
+import jakarta.validation.constraints.NotBlank;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+@Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+public class DeviceHeartBeatRequestDTO {
+
+    @NotBlank(message = "Vendor Id is required")
+    private String vendorId;
+
+    @NotBlank(message = "Request identifier is required")
+    private String requestIdentifire;
+
+    @NotBlank(message = "Service name is required")
+    private String serviceName;
+
+    @NotBlank(message = "heartBeatDetails is required")
+    private String heartBeatDetails;
+
+//    @Valid
+//    @NotNull(message = "HeartBeat details are required")
+//    private List<HeartBeatDetailsDTO> heartBeatDetails;
+    
+}
+
+----- FILE: src/main/java/com/dgca/bcas/dto/request/SetDeviceKeySyncStatusRequestDTO.java [MODIFIED] -----
+
+package com.dgca.bcas.dto.request;
+
+import jakarta.validation.constraints.NotBlank;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+@Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+public class SetDeviceKeySyncStatusRequestDTO {
+
+    @NotBlank(message = "Vendor Id is required")
+    private String vendorId;
+
+    @NotBlank(message = "Request Id is required")
+    private String requestId;
+
+    @NotBlank(message = "Request Identifier is required")
+    private String requestIdentifire;
+
+    @NotBlank(message = "Service Name is required")
+    private String serviceName;
+
+    @NotBlank(message = "deviceKeyDetails is required")
+    private String deviceKeyDetails;
+    
+//    @Valid
+//    @NotEmpty(message = "Device key details are required")
+//    private List<DeviceKeyDetailsDTO> deviceKeyDetails;
+}
+
+----- FILE: src/main/java/com/dgca/bcas/dto/request/SetEncryptionKeyRequestDTO.java [MODIFIED] -----
+
+package com.dgca.bcas.dto.request;
+
+import jakarta.validation.constraints.NotBlank;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+import lombok.ToString;
+
+@Getter
+@Setter
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+@ToString(exclude = "keyDetails")
+public class SetEncryptionKeyRequestDTO {
+
+    @NotBlank(message = "requestId is required")
+    private String requestId;
+
+    @NotBlank(message = "keyDetails is required")
+    private String keyDetails;
+}
+
+
+----- FILE: src/main/java/com/dgca/bcas/dto/request/UpdateDeviceStatusRequestDTO.java [MODIFIED] -----
+
+package com.dgca.bcas.dto.request;
+
+import jakarta.validation.constraints.NotBlank;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+@Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+public class UpdateDeviceStatusRequestDTO
+{
+	@NotBlank(message = "vendorId must not be blank")
+    private String vendorId;   
+
+ 	@NotBlank(message = "requestId must not be blank")
+    private String requestId;                   
+ 	
+ 	@NotBlank(message = "requestIdentifire must not be blank")
+    private String requestIdentifire;       
+ 	
+ 	@NotBlank(message = "serviceName must not be blank")
+    private String serviceName;       
+ 	
+ 	@NotBlank(message = "aepDeviceDetails must not be blank")
+    private String aepDeviceDetails; 
+
+//    @NotEmpty(message = "aepDeviceDetails list must not be null or empty")
+//    @Size(max = 100, message = "Maximum 100 fields allowed per request")
+//    private List<AepDeviceDetails> aepDeviceDetails ;
+
+}
+
+
+----- FILE: src/main/java/com/dgca/bcas/entity/master/KeyManagement.java [MODIFIED] -----
+
+package com.dgca.bcas.entity.master;
+
+import com.dgca.bcas.audit.BaseEntity;
+import com.dgca.bcas.enums.KeySource;
+import com.dgca.bcas.enums.KeyType;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
+import lombok.AllArgsConstructor;
+import lombok.Data;
+import lombok.EqualsAndHashCode;
+import lombok.NoArgsConstructor;
+import lombok.experimental.SuperBuilder;
+
+@Entity
+@Table(
+    name = "key_management",
+    uniqueConstraints = @UniqueConstraint(
+        name = "uk_key_management_source_vendor_version_key_type",
+        columnNames = {"source", "vendor_code", "key_version", "key_type"}
+    )
+)
+@Data
+@SuperBuilder
+@NoArgsConstructor
+@AllArgsConstructor
+@EqualsAndHashCode(callSuper = false)
+public class KeyManagement extends BaseEntity {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "key_id", nullable = false)
+    private Long keyId;
+
+    @Column(name = "source", nullable = false, length = 50)
+    private KeySource source;
+
+    @Column(name = "vendor_code", nullable = false, length = 50)
+    private String vendorCode;
+
+    @Column(name = "key_version", nullable = false)
+    private String keyVersion;
+
+    @Column(name = "key_type", nullable = false, length = 10)
+    private KeyType keyType;
+
+    // Key ALGORITHM for KeyFactory (RSA / EC) - NOT the signing algorithm.
+    // Signing algorithm (e.g. SHA256withRSA) still travels via X-Signing-Algorithm header / signature.algorithm property.
+    @Column(name = "algorithm", nullable = false, length = 50)
+    private String algorithm;
+
+    @Column(name = "key_value", nullable = false, columnDefinition = "TEXT")
+    private String keyValue;
+
+}
+
+----- FILE: src/main/java/com/dgca/bcas/entity/sync/KeySyncOutbox.java [MODIFIED] -----
+
+package com.dgca.bcas.entity.sync;
+
+
+import java.time.LocalDateTime;
+import com.dgca.bcas.audit.BaseEntity;
+import com.dgca.bcas.entity.master.KeyManagement;
+import com.dgca.bcas.enums.KeySource;
+import com.dgca.bcas.enums.KeySyncChannel;
+import com.dgca.bcas.enums.KeySyncStatus;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.Table;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.EqualsAndHashCode;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+import lombok.ToString;
+import lombok.experimental.SuperBuilder;
+
+@Entity
+@Table(name = "key_sync_outbox")
+@Getter
+@Setter
+@SuperBuilder
+@NoArgsConstructor
+@AllArgsConstructor
+@EqualsAndHashCode(callSuper = false)
+@ToString(exclude = "key")
+public class KeySyncOutbox extends BaseEntity {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "sync_id", nullable = false)
+    private Long syncId;
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "key_id", nullable = false)
+    private KeyManagement key;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "destination", nullable = false, length = 50)
+    private KeySource destination;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "sync_status", nullable = false, length = 50)
+    @Builder.Default
+    private KeySyncStatus syncStatus = KeySyncStatus.READY;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "sync_channel", nullable = false, length = 20)
+    @Builder.Default
+    private KeySyncChannel syncChannel = KeySyncChannel.SCHEDULER;
+
+    @Column(name = "synced_at")
+    private LocalDateTime syncedAt;
+
+    @Column(name = "retry_count", nullable = false)
+    @Builder.Default
+    private Integer retryCount = 0;
+
+    @Column(name = "next_retry_at")
+    private LocalDateTime nextRetryAt;
+
+    @Column(name = "error_message", columnDefinition = "TEXT")
+    private String errorMessage;
+}
+
+
+----- FILE: src/main/java/com/dgca/bcas/enums/KeySyncChannel.java [NEW] -----
+
+package com.dgca.bcas.enums;
+
+public enum KeySyncChannel {
+    OFFLINE_SEED,
+    SCHEDULER
+}
+
+
+----- FILE: src/main/java/com/dgca/bcas/exception/GlobalExceptionHandler.java [MODIFIED] -----
+
+package com.dgca.bcas.exception;
+
+import java.util.stream.Collectors;
+
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.orm.jpa.JpaSystemException;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+
+import com.dgca.bcas.constants.ErrorCodes;
+import com.dgca.bcas.dto.request.BulkAEPSyncRequestDTO;
+import com.dgca.bcas.dto.response.ApiResponseDTO;
+import com.dgca.bcas.dto.response.BulkAEPSyncResponseDTO;
+
+import lombok.extern.slf4j.Slf4j;
+
+@Slf4j
+@RestControllerAdvice
+public class GlobalExceptionHandler {
+
+//    @ExceptionHandler(MethodArgumentNotValidException.class)
+//    public ResponseEntity<ApiResponseDTO<Void>> handleValidationException(
+//            MethodArgumentNotValidException ex) {
+//
+//        String errorMessage = ex.getBindingResult().getFieldErrors()
+//                .stream()
+//                .map(FieldError::getDefaultMessage)
+//                .collect(Collectors.joining("; "));
+//
+//        log.warn("Validation failed: {}", errorMessage);
+//
+//        return ResponseEntity
+//                .status(HttpStatus.BAD_REQUEST)
+//                .body(ApiResponseDTO.failure(ErrorCodes.REQUEST_VALIDATION_ERROR, errorMessage));
+//    }
+    
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    public ResponseEntity<?> handleValidationException(MethodArgumentNotValidException ex) {
+
+        String errorMessage = ex.getBindingResult()
+                .getFieldErrors()
+                .stream()
+                .map(error -> error.getField() + ": " + error.getDefaultMessage())
+                .collect(Collectors.joining("; "));
+
+        log.warn("Validation failed: {}", errorMessage);
+
+        Object target = ex.getBindingResult().getTarget();
+        log.info("Came to handleValidationException");
+        if (target instanceof BulkAEPSyncRequestDTO bulkRequest) {
+            BulkAEPSyncResponseDTO response = BulkAEPSyncResponseDTO.builder()
+                    .requestId(bulkRequest.getRequestId())
+                    .status("FAILURE")
+                    .errorCode(ErrorCodes.REQUEST_VALIDATION_ERROR)
+                    .errorMessage(errorMessage)
+                    .build();
+            log.info("Came to handleValidationException - BulkAEPSYNC ::::"+ response);
+            return ResponseEntity
+                    .status(HttpStatus.BAD_REQUEST)
+                    .body(response);
+        }
+
+        return ResponseEntity
+                .status(HttpStatus.BAD_REQUEST)
+                .body(ApiResponseDTO.failure(
+                        ErrorCodes.REQUEST_VALIDATION_ERROR,
+                        errorMessage
+                ));
+    }
+
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<ApiResponseDTO<Void>> handleMessageNotReadable(
+            HttpMessageNotReadableException ex) {
+
+        log.warn("Malformed request body: {}", ex.getMessage());
+
+        return ResponseEntity
+                .status(HttpStatus.BAD_REQUEST)
+                .body(ApiResponseDTO.failure(ErrorCodes.MALFORMED_REQUEST,ex.getMessage()));
+    }
+
+    @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+    public ResponseEntity<ApiResponseDTO<Void>> handleMethodNotAllowed(
+            HttpRequestMethodNotSupportedException ex) {
+
+        log.warn("Method not allowed: {}", ex.getMethod());
+
+        return ResponseEntity
+                .status(HttpStatus.METHOD_NOT_ALLOWED)
+                .body(ApiResponseDTO.failure(ErrorCodes.METHOD_NOT_ALLOWED, ex.getMethod()));
+    }
+
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ResponseEntity<ApiResponseDTO<Void>> handleDataIntegrityViolation(
+            DataIntegrityViolationException ex) {
+
+        log.error("Data integrity violation: {}", ex.getMostSpecificCause().getMessage());
+
+        return ResponseEntity
+                .status(HttpStatus.CONFLICT)
+                .body(ApiResponseDTO.failure(ErrorCodes.DATABASE_CONSTRAINT_VIOLATION,
+                        "A record with the same unique identifier already exists."));
+    }
+    
+    @ExceptionHandler(org.hibernate.exception.ConstraintViolationException.class)
+    public ResponseEntity<ApiResponseDTO<Void>> handleHibernateConstraintViolation(
+            org.hibernate.exception.ConstraintViolationException ex) {
+
+        log.error("Hibernate constraint violation: {}", ex.getMessage());
+
+        return ResponseEntity
+                .status(HttpStatus.CONFLICT)
+                .body(ApiResponseDTO.failure(
+                		ErrorCodes.DATABASE_CONSTRAINT_VIOLATION,"Database constraint violation occurred."));
+    }
+    
+    @ExceptionHandler(JpaSystemException.class)
+    public ResponseEntity<ApiResponseDTO<Void>> handleJpaSystemException(
+            JpaSystemException ex) {
+
+        log.error("JPA system exception", ex);
+
+        return ResponseEntity
+                .status(HttpStatus.INTERNAL_SERVER_ERROR)
+                .body(ApiResponseDTO.failure(ErrorCodes.JPA_SYSTEM_ERROR, "Persistence layer error occurred."));
+    }
+
+    @ExceptionHandler(ResourceNotFoundException.class)
+    public ResponseEntity<ApiResponseDTO<Void>> handleResourceNotFoundException(
+            ResourceNotFoundException ex) {
+
+        log.warn("Resource not found: {}", ex.getMessage());
+
+        // Propagate the code the thrower chose - callers rely on it to tell causes apart.
+        return ResponseEntity
+                .status(HttpStatus.NOT_FOUND)
+                .body(ApiResponseDTO.failure(ex.getErrorCode(), ex.getMessage()));
+    }
+
+    @ExceptionHandler(KeyNotProvisionedException.class)
+    public ResponseEntity<ApiResponseDTO<Void>> handleKeyNotProvisioned(
+            KeyNotProvisionedException ex) {
+
+        log.error("Key not provisioned - peer must push the key version before resending: {}",
+                ex.getMessage());
+
+        return ResponseEntity
+                .status(HttpStatus.CONFLICT)
+                .body(ApiResponseDTO.failure(ex.getErrorCode(), ex.getMessage()));
+    }
+
+    @ExceptionHandler(BadRequestException.class)
+    public ResponseEntity<ApiResponseDTO<Void>> handleBadRequestException(
+            BadRequestException ex) {
+
+        log.warn("Bad request: {}", ex.getMessage());
+
+        return ResponseEntity
+                .status(HttpStatus.BAD_REQUEST)
+                .body(ApiResponseDTO.failure(ErrorCodes.BAD_REQUEST, ex.getMessage()));
+    }
+
+    @ExceptionHandler(Exception.class)
+    public ResponseEntity<ApiResponseDTO<Void>> handleGenericException(Exception ex) {
+
+        log.error("Unexpected error occurred", ex);
+
+        return ResponseEntity
+                .status(HttpStatus.INTERNAL_SERVER_ERROR)
+                .body(ApiResponseDTO.failure(  ErrorCodes.INTERNAL_PROCESSING_ERROR,
+                		"An unexpected error occurred. Please contact support."));
+    }
+}
+
+----- FILE: src/main/java/com/dgca/bcas/exception/KeyNotProvisionedException.java [NEW] -----
+
+package com.dgca.bcas.exception;
+
+@SuppressWarnings("serial")
+public class KeyNotProvisionedException extends RuntimeException {
+
+    private final String errorCode;
+
+    public KeyNotProvisionedException(String errorCode, String message) {
+        super(message);
+        this.errorCode = errorCode;
+    }
+
+    public String getErrorCode() {
+        return errorCode;
+    }
+}
+
+
+----- FILE: src/main/java/com/dgca/bcas/repository/KeyManagementRepository.java [MODIFIED] -----
+
+package com.dgca.bcas.repository;
+
+import java.util.Optional;
+
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.stereotype.Repository;
+
+import com.dgca.bcas.entity.master.KeyManagement;
+import com.dgca.bcas.enums.KeySource;
+import com.dgca.bcas.enums.KeyType;
+
+@Repository
+public interface KeyManagementRepository extends JpaRepository<KeyManagement, Long> {
+
+    Optional<KeyManagement> findBySourceAndVendorCodeAndKeyVersionAndKeyType(
+            KeySource source,
+            String vendorCode,
+            String keyVersion,
+            KeyType keyType);
+
+    // BCAS's own signing key - no header carries its version, so take the latest of that type.
+    Optional<KeyManagement> findFirstBySourceAndVendorCodeAndKeyTypeOrderByKeyIdDesc(
+            KeySource source,
+            String vendorCode,
+            KeyType keyType);
+            
+    @org.springframework.data.jpa.repository.Query(
+        "SELECT km FROM KeyManagement km " +
+        "WHERE km.source = :source " +
+        "  AND km.vendorCode = :vendorCode " +
+        "  AND km.keyType = :keyType " +
+        "  AND EXISTS (" +
+        "      SELECT 1 FROM KeySyncOutbox kso " +
+        "      WHERE kso.key.keyVersion = km.keyVersion " +
+        "        AND kso.key.keyType = 'PUBLIC' " +
+        "        AND kso.destination = :destination " +
+        "        AND kso.syncStatus = 'SYNCED'" +
+        "  ) " +
+        "ORDER BY km.keyId DESC " +
+        "LIMIT 1"
+    )
+    Optional<KeyManagement> findHighestSyncedPrivateKeyForDestination(
+            @org.springframework.data.repository.query.Param("source") KeySource source,
+            @org.springframework.data.repository.query.Param("vendorCode") String vendorCode,
+            @org.springframework.data.repository.query.Param("keyType") KeyType keyType,
+            @org.springframework.data.repository.query.Param("destination") KeySource destination);
+}
+
+
+----- FILE: src/main/java/com/dgca/bcas/repository/KeySyncOutboxRepository.java [MODIFIED] -----
+
+package com.dgca.bcas.repository;
+
+import java.time.LocalDateTime;
+import java.util.Collection;
+import java.util.List;
+
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+import com.dgca.bcas.entity.sync.KeySyncOutbox;
+import com.dgca.bcas.enums.KeySource;
+import com.dgca.bcas.enums.KeySyncStatus;
+
+public interface KeySyncOutboxRepository
+        extends JpaRepository<KeySyncOutbox, Long> {
+
+    boolean existsByKeyKeyIdAndDestinationAndSyncStatus(
+            Long keyId,
+            KeySource destination,
+            KeySyncStatus syncStatus
+    );
+
+    @Query("""
+            select outbox
+              from KeySyncOutbox outbox
+              join fetch outbox.key
+             where outbox.syncStatus = :readyStatus
+                or (outbox.syncStatus = :retryStatus and outbox.nextRetryAt <= :now)
+             order by outbox.createdAt asc
+            """)
+    List<KeySyncOutbox> findDueForSync(
+            @Param("readyStatus") KeySyncStatus readyStatus,
+            @Param("retryStatus") KeySyncStatus retryStatus,
+            @Param("now") LocalDateTime now,
+            Pageable pageable
+    );
+
+    @Modifying(
+            clearAutomatically = true,
+            flushAutomatically = true
+    )
+    @Query("""
+            update KeySyncOutbox outbox
+               set outbox.syncStatus = :processingStatus,
+                   outbox.errorMessage = null
+             where outbox.syncId = :syncId
+               and outbox.syncStatus in :allowedStatuses
+            """)
+    int claimForProcessing(
+            @Param("syncId")
+            Long syncId,
+
+            @Param("processingStatus")
+            KeySyncStatus processingStatus,
+
+            @Param("allowedStatuses")
+            Collection<KeySyncStatus> allowedStatuses
+    );
+}
+
+
+----- FILE: src/main/java/com/dgca/bcas/repository/SyncAccessInboxDeviceRepository.java [MODIFIED] -----
+
+package com.dgca.bcas.repository;
+
+import java.time.LocalDateTime;
+import java.util.List;
+
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+import com.dgca.bcas.entity.sync.SyncAccessInboxDevice;
+import com.dgca.bcas.enums.ProcessingStatus;
+
+
+public interface SyncAccessInboxDeviceRepository extends JpaRepository<SyncAccessInboxDevice, Long> {
+	
+	@Query("""
+		    SELECT s
+		    FROM SyncAccessInboxDevice s
+		    JOIN FETCH s.payload p
+		    JOIN FETCH p.encryptionKey
+		    WHERE s.isSynced = :unsyncedLogStatus
+		      AND s.processingStatus = :status
+		      AND s.entityType = :entityType
+		      AND s.receivedAt <= :cutoff
+		    ORDER BY s.receivedAt ASC
+		    """)
+		List<SyncAccessInboxDevice> fetchByStatusAndEntityType(
+		        @Param("unsyncedLogStatus") Boolean unsyncedLogStatus,
+		        @Param("status") ProcessingStatus status,
+		        @Param("entityType") String entityType,
+		        @Param("cutoff") LocalDateTime cutoff,
+		        Pageable pageable
+		);
+		
+}
+
+
+----- FILE: src/main/java/com/dgca/bcas/repository/SyncHeartbeatInboxDeviceRepository.java [MODIFIED] -----
+
+package com.dgca.bcas.repository;
+
+import java.time.LocalDateTime;
+import java.util.List;
+
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+import com.dgca.bcas.entity.sync.SyncHeartbeatInboxDevice;
+import com.dgca.bcas.entity.sync.SyncInboxDevice;
+import com.dgca.bcas.enums.ProcessingStatus;
+
+public interface SyncHeartbeatInboxDeviceRepository extends JpaRepository<SyncHeartbeatInboxDevice, Long> {
+	
+	 @Query("""
+	            SELECT s
+	            FROM SyncHeartbeatInboxDevice s
+	            JOIN FETCH s.payload p
+	            JOIN FETCH p.encryptionKey
+	            WHERE s.isSynced = :unsyncedLogStatus
+	              AND s.processingStatus = :status
+	              AND s.entityType = :entityType
+	              AND s.receivedAt <= :cutoff
+	            ORDER BY s.receivedAt ASC
+	            """)
+	    List<SyncHeartbeatInboxDevice> fetchByStatusAndEntityType(
+	    		@Param("unsyncedLogStatus") Boolean unsyncedLogStatus,
+	            @Param("status") ProcessingStatus status,
+	            @Param("entityType") String entityType,
+	            @Param("cutoff") LocalDateTime cutoff,
+	            Pageable pageable
+	    );
+}
+
+
+----- FILE: src/main/java/com/dgca/bcas/repository/SyncInboxCentralRepository.java [MODIFIED] -----
+
+package com.dgca.bcas.repository;
+
+import java.time.LocalDateTime;
+import java.util.List;
+
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+
+import com.dgca.bcas.entity.sync.SyncInboxCentral;
+import com.dgca.bcas.enums.ProcessingStatus;
+
+public interface SyncInboxCentralRepository extends JpaRepository<SyncInboxCentral, Long> {
+
+	@Query("""
+			SELECT s
+			FROM SyncInboxCentral s
+			JOIN FETCH s.payload p
+			JOIN FETCH p.encryptionKey
+			WHERE s.isSynced = :unsyncedLogStatus
+			  AND s.processingStatus = :status
+			  AND s.entityType = :entityType
+			  AND s.receivedAt <= :cutoff
+			ORDER BY s.receivedAt ASC
+			""")
+			List<SyncInboxCentral> fetchByStatusAndEntityType(
+			    boolean unsyncedLogStatus,
+			    ProcessingStatus status,
+			    String entityType,
+			    LocalDateTime cutoff,
+			    Pageable pageable
+			);
+	
+}
+
+
+----- FILE: src/main/java/com/dgca/bcas/repository/SyncInboxDeviceRepository.java [MODIFIED] -----
+
+package com.dgca.bcas.repository;
+
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Optional;
+
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+import com.dgca.bcas.entity.sync.SyncInboxDevice;
+import com.dgca.bcas.enums.ProcessingStatus;
+
+public interface SyncInboxDeviceRepository extends JpaRepository<SyncInboxDevice, Long> {
+	
+	 @Query("SELECT s FROM SyncInboxDevice s JOIN FETCH s.payload p JOIN FETCH p.encryptionKey WHERE s.syncId = :syncId")
+	  Optional<SyncInboxDevice> findByIdWithPayload(@Param("syncId") Long syncId);
+
+    @Query("""
+            SELECT s
+            FROM SyncInboxDevice s
+            JOIN FETCH s.payload p
+            JOIN FETCH p.encryptionKey
+            WHERE s.isSynced = :unsyncedLogStatus
+              AND s.processingStatus = :status
+              AND s.entityType = :entityType
+              AND s.receivedAt <= :cutoff
+            ORDER BY s.receivedAt ASC
+            """)
+    List<SyncInboxDevice> fetchByStatusAndEntityType(
+    		@Param("unsyncedLogStatus") Boolean unsyncedLogStatus,
+            @Param("status") ProcessingStatus status,
+            @Param("entityType") String entityType,
+            @Param("cutoff") LocalDateTime cutoff,
+            Pageable pageable
+    );
+	
+//	@Query("""
+//		    SELECT s
+//		    FROM SyncInboxDevice s
+//		    JOIN FETCH s.payload
+//		    WHERE s.isSynced = :unsyncedLogStatus
+//		      AND s.entityType = :entityType
+//		      AND s.receivedAt <= :cutoff
+//		    ORDER BY s.receivedAt ASC
+//		""")
+//		List<SyncInboxDevice> fetchPendingAccessLogs(
+//				@Param("unsyncedLogStatus") Boolean unsyncedLogStatus,
+//		        @Param("entityType") String entityType,
+//		        @Param("cutoff") LocalDateTime cutoff,
+//		        Pageable pageable
+//		);
+	
+//	@Query("""
+//		    SELECT s
+//		    FROM SyncInboxDevice s
+//		    JOIN FETCH s.payload
+//		    WHERE s.isSynced = false
+//		      AND s.entityType = :entityType
+//		      AND s.retryCount < :maxRetry
+//		      AND (
+//		            s.lastAttemptedAt IS NULL
+//		            OR s.lastAttemptedAt < :schedulerStartTime
+//		          )
+//		      AND s.receivedAt <= :schedulerStartTime
+//		    ORDER BY s.receivedAt ASC
+//		""")
+//		List<SyncInboxDevice> fetchPendingAccessLogs(
+//		        @Param("entityType") String entityType,
+//		        @Param("schedulerStartTime") LocalDateTime schedulerStartTime,
+//		        @Param("maxRetry") Integer maxRetry,
+//		        Pageable pageable
+//		);
+	
+}
+
+
+----- FILE: src/main/java/com/dgca/bcas/scheduler/AEPSyncScheduler.java [MODIFIED] -----
+
+package com.dgca.bcas.scheduler;
+
+import java.time.LocalDateTime;
+import java.util.List;
+
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.ResponseEntity;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Component;
+import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.web.client.HttpServerErrorException;
+import org.springframework.web.client.ResourceAccessException;
+import org.springframework.web.client.RestTemplate;
+
+import com.dgca.bcas.dto.request.AepCentralRequest;
+import com.dgca.bcas.dto.request.BulkAEPSyncRequestDTO;
+import com.dgca.bcas.dto.response.AccessLogCentralSyncResponse;
+import com.dgca.bcas.entity.sync.SyncInboxCentral;
+import com.dgca.bcas.entity.sync.SyncOutboxDevice;
+import com.dgca.bcas.enums.KeySource;
+import com.dgca.bcas.enums.ProcessingStatus;
+import com.dgca.bcas.exception.DeviceUnavailableException;
+import com.dgca.bcas.security.SignedRestClient;
+import com.dgca.bcas.service.AEPService;
+import com.dgca.bcas.service.SyncIngestionService;
+import com.dgca.bcas.service.SyncPreConditionService;
+import com.fasterxml.jackson.databind.ObjectMapper;
+
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+
+@Component
+@RequiredArgsConstructor
+@Slf4j
+public class AEPSyncScheduler {
+
+    private final AEPService aepService;
+    private final RestTemplate restTemplate;
+    private final ObjectMapper objectMapper;
+    private final SyncIngestionService syncIngestionService;
+    private final SignedRestClient signedRestClient;
+    private final SyncPreConditionService syncPreConditionService;
+
+    @Value("${device.aep.url}")
+    private String centralAepSyncApi;
+
+    private static final String AEP_SYNC = "AEP_SYNC";
+    private static final String SOURCE_SCHEDULER = "AEPSyncScheduler";
+
+    @Scheduled(fixedDelayString = "${aep.sync.delay}")
+    public void scheduleAepSync() {
+
+        log.info("[AEPSyncSchedular] Triggered at {}", LocalDateTime.now());
+        LocalDateTime schedulerStartTime = LocalDateTime.now();
+
+        try {
+            processReceivedRecords(schedulerStartTime);
+        } catch (DeviceUnavailableException ex) {
+            log.warn("[AEPSyncSchedular] Device unavailable during RECEIVED phase. " +
+                    "Skipping FAILED retry phase. Will retry next tick.");
+            return;
+        }
+
+        try {
+            processFailedRecords(schedulerStartTime);
+        } catch (DeviceUnavailableException ex) {
+            log.warn("[AEPSyncSchedular] Device unavailable during FAILED retry phase. " +
+                    "Will retry next tick.");
+        }
+
+        log.info("[AEPSyncSchedular] Execution finished at {}", LocalDateTime.now());
+    }
+
+    private void processReceivedRecords(LocalDateTime cutoff) {
+        List<SyncInboxCentral> batch = aepService.fetchByStatus(ProcessingStatus.RECEIVED, cutoff, AEP_SYNC);
+
+        while (!batch.isEmpty()) {
+            log.info("[AEPSyncSchedular] RECEIVED phase — processing batch of {} records.", batch.size());
+
+            for (SyncInboxCentral inbox : batch) {
+                processInboxRecord(inbox); // throws DeviceUnavailableException → exits loop
+            }
+
+            batch = aepService.fetchByStatus(ProcessingStatus.RECEIVED, cutoff, AEP_SYNC);
+        }
+
+        log.info("[AEPSyncSchedular] RECEIVED phase complete.");
+    }
+
+    private void processFailedRecords(LocalDateTime cutoff) {
+        List<SyncInboxCentral> batch = aepService.fetchByStatus(
+                ProcessingStatus.FAILED,
+                cutoff,
+                AEP_SYNC);
+
+        if (batch.isEmpty()) {
+            log.info("[AEPSyncScheduler] FAILED retry phase — no records to retry.");
+            return;
+        }
+        log.info("[AEPSyncScheduler] FAILED retry phase — retrying batch of {} records.",
+                batch.size());
+
+        for (SyncInboxCentral inbox : batch) {
+            processInboxRecord(inbox);
+        }
+        log.info("[AEPSyncScheduler] FAILED retry phase complete.");
+    }
+
+    private void processInboxRecord(SyncInboxCentral inbox) {
+
+        SyncOutboxDevice outbox = null;
+
+        try {
+            if (!syncPreConditionService.isDestinationReadyForKey(
+                    inbox.getPayload().getEncryptionKey(),
+                    KeySource.VENDOR, inbox.getSyncId(),
+                    SOURCE_SCHEDULER)) {
+                return;
+            }
+
+            log.debug(
+                    "[AEPSyncScheduler] Raw payload for SyncId={}:\n{}",
+                    inbox.getSyncId(),
+                    objectMapper.writerWithDefaultPrettyPrinter()
+                            .writeValueAsString(inbox.getPayload().getPayloadData()));
+
+            BulkAEPSyncRequestDTO payload = objectMapper.treeToValue(
+                    inbox.getPayload().getPayloadData(),
+                    BulkAEPSyncRequestDTO.class);
+
+            log.debug(
+                    "[AEPSyncScheduler] Converted payload for SyncId={}:\n{}",
+                    inbox.getSyncId(),
+                    objectMapper.writerWithDefaultPrettyPrinter()
+                            .writeValueAsString(payload));
+
+            outbox = aepService.createOutboxEntry(inbox);
+
+            AepCentralRequest request = AepCentralRequest.builder()
+                    .syncId(inbox.getSyncId())
+                    .payload(payload)
+                    .build();
+
+            syncIngestionService.markDeviceOutboxProcessing(outbox.getSyncId());
+            AccessLogCentralSyncResponse response = pushToDevice(request, outbox);
+
+            aepService.handleDeviceResponse(inbox, outbox, response);
+
+        } catch (DeviceUnavailableException ex) {
+            log.error("[AEPSyncScheduler] Device unavailable for SyncId={}. Stopping run.", inbox.getSyncId(), ex);
+            throw ex;
+
+        } catch (Exception ex) {
+            log.error("[AEPSyncSchedular] Permanent failure for SyncId={}. Marking FAILED and continuing.",
+                    inbox.getSyncId(), ex);
+            if (outbox != null) {
+                syncIngestionService.markDeviceOutboxFailed(outbox.getSyncId(), ex.getMessage());
+            }
+            syncIngestionService.markCentralInboxFailed(inbox.getSyncId(), ex.getMessage());
+        }
+    }
+
+    private AccessLogCentralSyncResponse pushToDevice(AepCentralRequest req, SyncOutboxDevice outbox) {
+        try {
+            // --------------------------------------------------------------------------------
+            try {
+                log.debug("[AEPSyncSchedular] Calling Device API URL={} SyncId={} Request={}",
+                        centralAepSyncApi,
+                        req.getSyncId(),
+                        objectMapper.writeValueAsString(req));
+            } catch (Exception e) {
+                log.warn("[AEPSyncSchedular] Unable to serialize request for logging. SyncId={}",
+                        req.getSyncId(), e);
+            }
+            // --------------------------------------------------------------------------------
+
+            // HttpHeaders headers = new HttpHeaders();
+            // headers.setContentType(MediaType.APPLICATION_JSON);
+            //// HttpEntity<AepCentralRequest> request = new HttpEntity<>(req, headers);
+            // HttpEntity<BulkAEPSyncRequestDTO> request = new
+            // HttpEntity<>(req.getPayload(), headers);
+            // ResponseEntity<AccessLogCentralSyncResponse> response =
+            // restTemplate.exchange(
+            // centralAepSyncApi,
+            // HttpMethod.POST,
+            // request,
+            // AccessLogCentralSyncResponse.class
+            // );
+            ResponseEntity<AccessLogCentralSyncResponse> response = signedRestClient.post(
+                    centralAepSyncApi,
+                    req.getPayload(),
+                    AccessLogCentralSyncResponse.class,
+                    KeySource.VENDOR,
+                    outbox.getSecretKeyVersion());
+            // outbox.getIv());
+            // --------------------------------------------------------------------------------
+
+            try {
+                log.debug("[AEPSyncSchedular] Response received. SyncId={} Status={} Body={}",
+                        req.getSyncId(),
+                        response.getStatusCode(),
+                        objectMapper.writeValueAsString(response.getBody()));
+            } catch (Exception e) {
+                log.warn("[AEPSyncSchedular] Unable to serialize response for logging. SyncId={}",
+                        req.getSyncId(), e);
+            }
+            // --------------------------------------------------------------------------------
+
+            if (response.getBody() == null) {
+                log.error("[AEPSyncSchedular] Device returned null response. Will retry next tick.");
+                throw new DeviceUnavailableException("Device returned null response for SyncId=" + req.getSyncId());
+            }
+
+            return response.getBody();
+
+        } catch (HttpClientErrorException ex) {
+            log.error("[AEPSyncSchedular] Device  rejected request (4xx) SyncId={} status={} body={}",
+                    req.getSyncId(), ex.getStatusCode(), ex.getResponseBodyAsString());
+            throw new IllegalStateException("Device  rejected request: " + ex.getStatusCode(), ex);
+
+        } catch (HttpServerErrorException ex) {
+            log.error("[AEPSyncSchedular] Device error (5xx) SyncId={} status={}", req.getSyncId(), ex.getStatusCode());
+            throw new DeviceUnavailableException("Device 5xx error: " + ex.getStatusCode(), ex);
+
+        } catch (ResourceAccessException ex) {
+            log.error("[AEPSyncSchedular] Could not reach Device SyncId={}", req.getSyncId(), ex);
+            throw new DeviceUnavailableException("Device unreachable: " + ex.getMessage(), ex);
+        } catch (DeviceUnavailableException ex) {
+            throw ex;
+        } catch (Exception ex) {
+            log.error("[AEPSyncSchedular] Unexpected error during push SyncId={}", req.getSyncId(), ex);
+            throw new DeviceUnavailableException("Unexpected sync error: " + ex.getMessage(), ex);
+        }
+
+    }
+}
+
+
+----- FILE: src/main/java/com/dgca/bcas/scheduler/AccessLogSyncScheduler.java [MODIFIED] -----
+
+package com.dgca.bcas.scheduler;
+
+import java.time.LocalDateTime;
+import java.util.List;
+
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.ResponseEntity;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Component;
+import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.web.client.HttpServerErrorException;
+import org.springframework.web.client.ResourceAccessException;
+import org.springframework.web.client.RestTemplate;
+
+import com.dgca.bcas.dto.request.AccessLogCentralRequest;
+import com.dgca.bcas.dto.request.AccessLogDTO;
+import com.dgca.bcas.dto.response.AccessLogCentralSyncResponse;
+import com.dgca.bcas.entity.sync.SyncAccessInboxDevice;
+import com.dgca.bcas.entity.sync.SyncAccessOutboxCentral;
+import com.dgca.bcas.enums.KeySource;
+import com.dgca.bcas.enums.ProcessingStatus;
+import com.dgca.bcas.exception.CentralServerUnavailableException;
+import com.dgca.bcas.security.SignedRestClient;
+import com.dgca.bcas.service.AccessLogService;
+import com.dgca.bcas.service.SyncIngestionService;
+import com.dgca.bcas.service.SyncPreConditionService;
+import com.fasterxml.jackson.databind.ObjectMapper;
+
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+
+@Component
+@RequiredArgsConstructor
+@Slf4j
+public class AccessLogSyncScheduler {
+    private final AccessLogService accessLogService;
+    private final ObjectMapper objectMapper;
+    private final SyncIngestionService syncIngestionService;
+    private final RestTemplate restTemplate;
+
+    private final SignedRestClient signedRestClient;
+    private final SyncPreConditionService syncPreConditionService;
+
+    @Value("${central.server.access-log.url}")
+    private String centralLogSyncApi;
+
+    private static final String ENTITY_ACCESS_LOG = "ACCESS_LOG_SYNC";
+    private static final String sourceScheduler = "AccessLogSyncScheduler";
+
+    @Scheduled(fixedDelayString = "${access.log.sync.delay}")
+    public void scheduleAccessLogSync() {
+
+        log.info("[AccessLogSyncScheduler] Triggered at {}", LocalDateTime.now());
+        LocalDateTime schedulerStartTime = LocalDateTime.now();
+
+        try {
+            processReceivedRecords(schedulerStartTime);
+        } catch (CentralServerUnavailableException ex) {
+            log.warn("[AccessLogSyncScheduler] Central server unavailable during RECEIVED phase. " +
+                    "Skipping FAILED retry phase. Will retry next tick.");
+            return;
+        }
+
+        try {
+            processFailedRecords(schedulerStartTime);
+        } catch (CentralServerUnavailableException ex) {
+            log.warn("[AccessLogSyncScheduler] Central server unavailable during FAILED retry phase. " +
+                    "Will retry next tick.");
+        }
+
+        log.info("[AccessLogSyncScheduler] Execution finished at {}", LocalDateTime.now());
+    }
+
+    private void processReceivedRecords(LocalDateTime cutoff) {
+
+        List<SyncAccessInboxDevice> batch = accessLogService.fetchByStatus(
+                ProcessingStatus.RECEIVED, cutoff, ENTITY_ACCESS_LOG);
+
+        while (!batch.isEmpty()) {
+            log.info("[AccessLogSyncScheduler] RECEIVED phase — processing batch of {} records.", batch.size());
+
+            for (SyncAccessInboxDevice inbox : batch) {
+                processInboxRecord(inbox); // throws CentralServerUnavailableException → exits loop
+            }
+
+            batch = accessLogService.fetchByStatus(ProcessingStatus.RECEIVED, cutoff, ENTITY_ACCESS_LOG);
+        }
+
+        log.info("[AccessLogSyncScheduler] RECEIVED phase complete.");
+    }
+
+    private void processFailedRecords(LocalDateTime cutoff) {
+
+        List<SyncAccessInboxDevice> batch = accessLogService.fetchByStatus(
+                ProcessingStatus.FAILED, cutoff, ENTITY_ACCESS_LOG);
+
+        if (batch.isEmpty()) {
+            log.info("[AccessLogSyncScheduler] FAILED retry phase — no records to retry.");
+            return;
+        }
+
+        log.info("[AccessLogSyncScheduler] FAILED retry phase — retrying batch of {} records.", batch.size());
+
+        for (SyncAccessInboxDevice inbox : batch) {
+            processInboxRecord(inbox); // throws CentralServerUnavailableException → exits loop
+        }
+
+        log.info("[AccessLogSyncScheduler] FAILED retry phase complete.");
+    }
+
+    private void processInboxRecord(SyncAccessInboxDevice inbox) {
+
+        SyncAccessOutboxCentral outbox = null;
+
+        try {
+            AccessLogDTO payload = objectMapper.treeToValue(
+                    inbox.getPayload().getPayloadData(),
+                    AccessLogDTO.class);
+
+            if (!syncPreConditionService.isDestinationReadyForKey(
+                    inbox.getPayload().getEncryptionKey(),
+                    KeySource.CENTRAL, inbox.getSyncId(),
+                    sourceScheduler)) {
+                return;
+            }
+
+            outbox = accessLogService.createOutboxEntry(inbox, sourceScheduler);
+
+            AccessLogCentralRequest request = AccessLogCentralRequest.builder()
+                    .syncId(inbox.getSyncId())
+                    .payload(payload)
+                    .build();
+
+            AccessLogCentralSyncResponse response = pushToCentralServer(request, outbox);
+
+            accessLogService.handleCentralResponse(inbox, outbox, response, sourceScheduler);
+
+        } catch (CentralServerUnavailableException ex) {
+            // server is down. Mark outbox FAILED for audit, inbox unchanged.
+            log.error("[AccessLogSyncScheduler] Server unavailable for SyncId={}. Stopping run.",
+                    inbox.getSyncId(), ex);
+            if (outbox != null) {
+                syncIngestionService.markAccessCentralOutboxFailed(outbox.getSyncId(), ex.getMessage());
+            }
+            throw ex; // propagates up to processReceivedRecords / processFailedRecords → stops run
+
+        } catch (Exception ex) {
+            // Permanent failure — bad data, deserialization error, 4xx
+            log.error("[AccessLogSyncScheduler] Permanent failure for SyncId={}. Marking FAILED and continuing.",
+                    inbox.getSyncId(), ex);
+            if (outbox != null) {
+                syncIngestionService.markAccessCentralOutboxFailed(outbox.getSyncId(), ex.getMessage());
+            }
+            accessLogService.markInboxFailed(inbox.getSyncId(), ex.getMessage());
+            // does NOT rethrow — continues to next record
+        }
+    }
+
+    private AccessLogCentralSyncResponse pushToCentralServer(AccessLogCentralRequest req,
+            SyncAccessOutboxCentral outbox) {
+        try {
+            // HttpHeaders headers = new HttpHeaders();
+            // headers.setContentType(MediaType.APPLICATION_JSON);
+            // String payloadJson = objectMapper.writeValueAsString(req.getPayload());
+            // HttpEntity<String> request = new HttpEntity<>(payloadJson, headers);
+            // HttpEntity<AccessLogDTO> request = new HttpEntity<>(req.getPayload(),
+            // headers);
+
+            // ResponseEntity<AccessLogCentralSyncResponse> response =
+            // restTemplate.exchange(
+            // centralLogSyncApi,
+            // HttpMethod.POST,
+            // request,
+            // AccessLogCentralSyncResponse.class
+            // );
+            ResponseEntity<AccessLogCentralSyncResponse> response = signedRestClient.post(
+                    centralLogSyncApi,
+                    req.getPayload(),
+                    AccessLogCentralSyncResponse.class,
+                    KeySource.CENTRAL,
+                    outbox.getSecretKeyVersion());
+            // outbox.getIv());
+
+            if (response.getBody() == null) {
+                log.error("[AccessLogSyncScheduler] Central server returned null response. Will retry next tick.");
+                throw new CentralServerUnavailableException(
+                        "Central server returned null response for SyncId=" + req.getSyncId());
+            }
+            log.info("[AccessLogSyncScheduler] Signed request is sent successfully and received the response.");
+
+            return response.getBody();
+
+        } catch (HttpClientErrorException ex) {
+            log.error("[AccessLogSyncScheduler] Central server rejected request (4xx) SyncId={} status={} body={}",
+                    req.getSyncId(), ex.getStatusCode(), ex.getResponseBodyAsString());
+            throw new IllegalStateException("Central server rejected request: " + ex.getStatusCode(), ex);
+
+        } catch (HttpServerErrorException ex) {
+            log.error("[AccessLogSyncScheduler] Central server error (5xx) SyncId={} status={}", req.getSyncId(),
+                    ex.getStatusCode());
+            throw new CentralServerUnavailableException("Central server 5xx error: " + ex.getStatusCode(), ex);
+
+        } catch (ResourceAccessException ex) {
+            log.error("[AccessLogSyncScheduler] Could not reach central server SyncId={}", req.getSyncId(), ex);
+            throw new CentralServerUnavailableException("Central server unreachable: " + ex.getMessage(), ex);
+        } catch (CentralServerUnavailableException ex) {
+            throw ex;
+        } catch (Exception ex) {
+            // Unknown
+            log.error("[AccessLogSyncScheduler] Unexpected error during push SyncId={}", req.getSyncId(), ex);
+            throw new CentralServerUnavailableException("Unexpected sync error: " + ex.getMessage(), ex);
+        }
+
+    }
+
+    // private AccessLogDTO buildPayload(List<AccessLog> logs) {
+    // List<LogDTO> logDTOs = logs.stream()
+    // .map(log -> LogDTO.builder()
+    // .txnId(log.getTxnId())
+    // .deviceId(log.getDeviceId())
+    // .deviceSerialNo(log.getDeviceSerialNo())
+    // .eventTime(log.getEventTime())
+    // .eventType(log.getEventType())
+    // .terminalCode(log.getTerminalCode())
+    // .zone(log.getZone())
+    // .doorId(log.getDoorId())
+    // .aepNumber(log.getAepNumber())
+    // .decision(log.getDecision())
+    // .matchScore(log.getMatchScore())
+    // .denyReason(log.getDenyReason())
+    // .punchType(log.getPunchType())
+    // .build())
+    // .toList();
+    //
+    // return AccessLogDTO.builder().logs(logDTOs).build();
+    // }
+}
+
+----- FILE: src/main/java/com/dgca/bcas/scheduler/DeviceHeartBeatSyncScheduler.java [MODIFIED] -----
+
+package com.dgca.bcas.scheduler;
+
+import java.time.LocalDateTime;
+import java.util.List;
+
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.ResponseEntity;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Component;
+import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.web.client.HttpServerErrorException;
+import org.springframework.web.client.ResourceAccessException;
+import org.springframework.web.client.RestTemplate;
+
+import com.dgca.bcas.dto.request.DeviceHeartBeatCentralRequest;
+import com.dgca.bcas.dto.request.DeviceHeartBeatRequestDTO;
+import com.dgca.bcas.dto.response.DeviceHeartBeatResponseDTO;
+import com.dgca.bcas.entity.sync.SyncHeartbeatInboxDevice;
+import com.dgca.bcas.entity.sync.SyncHeartbeatOutboxCentral;
+import com.dgca.bcas.enums.KeySource;
+import com.dgca.bcas.enums.ProcessingStatus;
+import com.dgca.bcas.exception.CentralServerUnavailableException;
+import com.dgca.bcas.security.SignedRestClient;
+import com.dgca.bcas.service.DeviceHeartBeatSchedulerService;
+import com.dgca.bcas.service.SyncIngestionService;
+import com.dgca.bcas.service.SyncPreConditionService;
+import com.fasterxml.jackson.databind.ObjectMapper;
+
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+
+@Component
+@RequiredArgsConstructor
+@Slf4j
+public class DeviceHeartBeatSyncScheduler {
+    private final DeviceHeartBeatSchedulerService deviceHeartBeatSchedulerService;
+    private final RestTemplate restTemplate;
+    private final ObjectMapper objectMapper;
+    private final SyncIngestionService syncIngestionService;
+    private final SignedRestClient signedRestClient;
+    private final SyncPreConditionService syncPreConditionService;
+
+    @Value("${central.server.device-heartbeat.url}")
+    private String deviceHeartBeatUrl;
+
+    private static final String DEVICE_HEARTBEAT_SYNC = "DEVICE_HEARTBEAT_SYNC";
+    private static final String SOURCE_SCHEDULER = "DeviceHeartBeatSyncScheduler";
+
+    @Scheduled(fixedDelayString = "${device.heartbeat.sync.delay}")
+    public void scheduleDeviceHeartBeatSync() {
+        log.info("[DeviceHeartBeatSyncScheduler] Triggered at {}", LocalDateTime.now());
+        LocalDateTime schedulerStartTime = LocalDateTime.now();
+
+        try {
+            processReceivedRecords(schedulerStartTime);
+        } catch (CentralServerUnavailableException ex) {
+            log.warn(
+                    "[DeviceHeartBeatSyncScheduler] Central server unavailable during RECEIVED phase. Skipping FAILED phase.");
+            return;
+        }
+
+        try {
+            processFailedRecords(schedulerStartTime);
+        } catch (CentralServerUnavailableException ex) {
+            log.warn("[DeviceHeartBeatSyncScheduler] Central server unavailable during FAILED retry phase.");
+        }
+
+        log.info("[DeviceHeartBeatSyncScheduler] Execution finished at {}", LocalDateTime.now());
+    }
+
+    private void processReceivedRecords(LocalDateTime cutoff) {
+        log.info("[DeviceHeartBeatSyncScheduler] Processing RECEIVED records");
+        List<SyncHeartbeatInboxDevice> batch = deviceHeartBeatSchedulerService.fetchByStatus(ProcessingStatus.RECEIVED,
+                cutoff,
+                DEVICE_HEARTBEAT_SYNC);
+
+        while (!batch.isEmpty()) {
+            log.info("[DeviceHeartBeatSyncScheduler] Processing {} RECEIVED records", batch.size());
+            for (SyncHeartbeatInboxDevice inbox : batch) {
+                processInboxRecord(inbox);
+            }
+            batch = deviceHeartBeatSchedulerService.fetchByStatus(ProcessingStatus.RECEIVED, cutoff,
+                    DEVICE_HEARTBEAT_SYNC);
+        }
+        log.info("[DeviceHeartBeatSyncScheduler] RECEIVED processing complete.");
+    }
+
+    private void processFailedRecords(LocalDateTime cutoff) {
+        log.info("[DeviceHeartBeatSyncScheduler] Processing FAILED records");
+        List<SyncHeartbeatInboxDevice> batch = deviceHeartBeatSchedulerService.fetchByStatus(ProcessingStatus.FAILED,
+                cutoff,
+                DEVICE_HEARTBEAT_SYNC);
+        if (batch.isEmpty()) {
+            log.info("[DeviceHeartBeatSyncScheduler] No FAILED records found.");
+            return;
+        }
+
+        log.info("[DeviceHeartBeatSyncScheduler] Retrying {} FAILED records", batch.size());
+
+        for (SyncHeartbeatInboxDevice inbox : batch) {
+            processInboxRecord(inbox);
+        }
+        log.info("[DeviceHeartBeatSyncScheduler] FAILED retry completed.");
+    }
+
+    private void processInboxRecord(SyncHeartbeatInboxDevice inbox) {
+        log.info("[DeviceHeartBeatSyncScheduler] Processing SyncId={}", inbox.getSyncId());
+        SyncHeartbeatOutboxCentral outbox = null;
+        try {
+            if (!syncPreConditionService.isDestinationReadyForKey(
+                    inbox.getPayload().getEncryptionKey(),
+                    KeySource.CENTRAL, inbox.getSyncId(),
+                    SOURCE_SCHEDULER)) {
+                return;
+            }
+
+            DeviceHeartBeatRequestDTO payload = objectMapper.treeToValue(inbox.getPayload().getPayloadData(),
+                    DeviceHeartBeatRequestDTO.class);
+            outbox = deviceHeartBeatSchedulerService.createOutboxEntry(inbox, SOURCE_SCHEDULER);
+
+            DeviceHeartBeatCentralRequest request = DeviceHeartBeatCentralRequest.builder()
+                    .syncId(inbox.getSyncId())
+                    .payload(payload)
+                    .build();
+
+            DeviceHeartBeatResponseDTO response = pushToCentralServer(request, outbox);
+
+            deviceHeartBeatSchedulerService.handleCentralResponse(inbox, outbox, response, SOURCE_SCHEDULER);
+        } catch (CentralServerUnavailableException ex) {
+            log.error("[DeviceHeartBeatSyncScheduler] Central unavailable for SyncId={}", inbox.getSyncId(), ex);
+            if (outbox != null) {
+                syncIngestionService.markCentralOutboxFailed(outbox.getSyncId(), ex.getMessage());
+            }
+            throw ex;
+        } catch (Exception ex) {
+            log.error("[DeviceHeartBeatSyncScheduler] Permanent failure for SyncId={}", inbox.getSyncId(), ex);
+            if (outbox != null) {
+                syncIngestionService.markCentralOutboxFailed(outbox.getSyncId(), ex.getMessage());
+            }
+            deviceHeartBeatSchedulerService.markInboxFailed(inbox.getSyncId(), ex.getMessage());
+        }
+
+    }
+
+    private DeviceHeartBeatResponseDTO pushToCentralServer(DeviceHeartBeatCentralRequest req,
+            SyncHeartbeatOutboxCentral outbox) {
+        try {
+            // HttpHeaders headers = new HttpHeaders();
+            // headers.setContentType(MediaType.APPLICATION_JSON);
+            // HttpEntity<DeviceHeartBeatRequestDTO> request =new
+            // HttpEntity<>(req.getPayload(), headers);
+            // ResponseEntity<DeviceHeartBeatResponseDTO> response = restTemplate.exchange(
+            // deviceHeartBeatUrl,
+            // HttpMethod.POST,
+            // request,
+            // DeviceHeartBeatResponseDTO.class);
+            ResponseEntity<DeviceHeartBeatResponseDTO> response = signedRestClient.post(
+                    deviceHeartBeatUrl,
+                    req.getPayload(),
+                    DeviceHeartBeatResponseDTO.class,
+                    KeySource.CENTRAL,
+                    outbox.getSecretKeyVersion());
+            // outbox.getIv());
+            if (response.getBody() == null) {
+                throw new CentralServerUnavailableException("Central server returned null response for SyncId="
+                        + req.getSyncId());
+            }
+            return response.getBody();
+
+        } catch (HttpClientErrorException ex) {
+            log.error("[DeviceHeartBeatSyncScheduler] 4xx error SyncId={} status={} body={}",
+                    req.getSyncId(),
+                    ex.getStatusCode(),
+                    ex.getResponseBodyAsString());
+
+            throw new IllegalStateException("Central rejected request", ex);
+        } catch (HttpServerErrorException ex) {
+            log.error("[DeviceHeartBeatSyncScheduler] 5xx error SyncId={}", req.getSyncId(), ex);
+            throw new CentralServerUnavailableException("Central server error", ex);
+        } catch (ResourceAccessException ex) {
+
+            log.error("[DeviceHeartBeatSyncScheduler] Unable to reach central server SyncId={}", req.getSyncId(), ex);
+            throw new CentralServerUnavailableException("Central server unreachable", ex);
+        } catch (CentralServerUnavailableException ex) {
+            throw ex;
+        } catch (Exception ex) {
+            log.error("[DeviceHeartBeatSyncScheduler] Unexpected error SyncId={}", req.getSyncId(), ex);
+            throw new CentralServerUnavailableException("Unexpected sync error", ex);
+        }
+
+    }
+
+}
+
+----- FILE: src/main/java/com/dgca/bcas/scheduler/DeviceSyncSchedular.java [MODIFIED] -----
+
+package com.dgca.bcas.scheduler;
+
+import java.time.LocalDateTime;
+import java.util.List;
+
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.ResponseEntity;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Component;
+import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.web.client.HttpServerErrorException;
+import org.springframework.web.client.ResourceAccessException;
+import org.springframework.web.client.RestTemplate;
+
+import com.dgca.bcas.dto.request.DeviceRegisterRequestDTO;
+import com.dgca.bcas.dto.request.DeviceRequest;
+import com.dgca.bcas.dto.response.AccessLogCentralSyncResponse;
+import com.dgca.bcas.entity.sync.SyncInboxCentral;
+import com.dgca.bcas.entity.sync.SyncOutboxDevice;
+import com.dgca.bcas.enums.KeySource;
+import com.dgca.bcas.enums.ProcessingStatus;
+import com.dgca.bcas.exception.DeviceUnavailableException;
+import com.dgca.bcas.security.SignedRestClient;
+import com.dgca.bcas.service.AEPService;
+import com.dgca.bcas.service.SyncIngestionService;
+import com.dgca.bcas.service.SyncPreConditionService;
+import com.fasterxml.jackson.databind.ObjectMapper;
+
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+
+@Component
+@RequiredArgsConstructor
+@Slf4j
+public class DeviceSyncSchedular {
+	private final AEPService aepService;
+	private final RestTemplate restTemplate;
+	private final ObjectMapper objectMapper;
+	private final SyncIngestionService syncIngestionService;
+	private final SignedRestClient signedRestClient;
+	private final SyncPreConditionService syncPreConditionService;
+
+	@Value("${device.sync.url}")
+	private String deviceSyncApi;
+
+	private static final String SOURCE_DEVICE_SYNC = "DEVICE_SYNC";
+	private static final String SOURCE_SCHEDULER = "DeviceSyncSchedular";
+
+	@Scheduled(fixedDelayString = "${device.sync.delay}")
+	public void scheduleDeviceSync() {
+
+		log.info("[DeviceSyncSchedular] Triggered at {}", LocalDateTime.now());
+		LocalDateTime schedulerStartTime = LocalDateTime.now();
+
+		try {
+			processReceivedRecords(schedulerStartTime);
+		} catch (DeviceUnavailableException ex) {
+			log.warn("[DeviceSyncSchedular] Device unavailable during RECEIVED phase. " +
+					"Skipping FAILED retry phase. Will retry next tick.");
+			return;
+		}
+
+		try {
+			processFailedRecords(schedulerStartTime);
+		} catch (DeviceUnavailableException ex) {
+			log.warn("[DeviceSyncSchedular] Device unavailable during FAILED retry phase. " +
+					"Will retry next tick.");
+		}
+
+		log.info("[DeviceSyncSchedular] Execution finished at {}", LocalDateTime.now());
+	}
+
+	private void processReceivedRecords(LocalDateTime cutoff) {
+		List<SyncInboxCentral> batch = aepService.fetchByStatus(ProcessingStatus.RECEIVED, cutoff, SOURCE_DEVICE_SYNC);
+		while (!batch.isEmpty()) {
+			log.info("[DeviceSyncSchedular] RECEIVED phase — processing batch of {} records.", batch.size());
+
+			for (SyncInboxCentral inbox : batch) {
+				processInboxRecord(inbox);
+			}
+			batch = aepService.fetchByStatus(ProcessingStatus.RECEIVED, cutoff, SOURCE_DEVICE_SYNC);
+		}
+		log.info("[DeviceSyncSchedular] RECEIVED phase complete.");
+	}
+
+	private void processFailedRecords(LocalDateTime cutoff) {
+		List<SyncInboxCentral> batch = aepService.fetchByStatus(ProcessingStatus.FAILED, cutoff, SOURCE_DEVICE_SYNC);
+		if (batch.isEmpty()) {
+			log.info("[DeviceSyncSchedular] FAILED retry phase — no records to retry.");
+			return;
+		}
+		log.info("[DeviceSyncSchedular] FAILED retry phase — retrying batch of {} records.", batch.size());
+
+		for (SyncInboxCentral inbox : batch) {
+			processInboxRecord(inbox);
+		}
+		log.info("[DeviceSyncSchedular] FAILED retry phase complete.");
+	}
+
+	private void processInboxRecord(SyncInboxCentral inbox) {
+		SyncOutboxDevice outbox = null;
+		try {
+
+			if (!syncPreConditionService.isDestinationReadyForKey(
+					inbox.getPayload().getEncryptionKey(),
+					KeySource.VENDOR, inbox.getSyncId(),
+					SOURCE_SCHEDULER)) {
+				return;
+			}
+
+			log.debug("[DeviceSyncSchedular] Raw payload for SyncId={}:\n{}", inbox.getSyncId(),
+					objectMapper.writerWithDefaultPrettyPrinter()
+							.writeValueAsString(inbox.getPayload().getPayloadData()));
+
+			DeviceRegisterRequestDTO payload = objectMapper.treeToValue(inbox.getPayload().getPayloadData(),
+					DeviceRegisterRequestDTO.class);
+
+			log.debug("[DeviceSyncSchedular] Converted payload for SyncId={}:\n{}", inbox.getSyncId(),
+					objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(payload));
+
+			outbox = aepService.createOutboxEntry(inbox);
+
+			DeviceRequest request = DeviceRequest.builder()
+					.syncId(inbox.getSyncId())
+					.payload(payload)
+					.build();
+
+			syncIngestionService.markDeviceOutboxProcessing(outbox.getSyncId());
+			AccessLogCentralSyncResponse response = pushToDevice(request, outbox);
+
+			aepService.handleDeviceResponse(inbox, outbox, response);
+
+		} catch (DeviceUnavailableException ex) {
+			log.error("[DeviceSyncSchedular] Device unavailable for SyncId={}. Stopping run.", inbox.getSyncId(), ex);
+			throw ex;
+
+		} catch (Exception ex) {
+			log.error("[DeviceSyncSchedular] Permanent failure for SyncId={}. Marking FAILED and continuing.",
+					inbox.getSyncId(), ex);
+			if (outbox != null) {
+				syncIngestionService.markDeviceOutboxFailed(outbox.getSyncId(), ex.getMessage());
+			}
+			syncIngestionService.markCentralInboxFailed(inbox.getSyncId(), ex.getMessage());
+		}
+	}
+
+	private AccessLogCentralSyncResponse pushToDevice(DeviceRequest request2, SyncOutboxDevice outbox) {
+		try {
+			// --------------------------------------------------------------------------------
+			try {
+				log.debug("[DeviceSyncSchedular] Calling Device API URL={} SyncId={} Request={}",
+						deviceSyncApi,
+						request2.getSyncId(),
+						objectMapper.writeValueAsString(request2));
+			} catch (Exception e) {
+				log.warn("[DeviceSyncSchedular] Unable to serialize request for logging. SyncId={}",
+						request2.getSyncId(), e);
+			}
+			// --------------------------------------------------------------------------------
+
+			// HttpHeaders headers = new HttpHeaders();
+			// headers.setContentType(MediaType.APPLICATION_JSON);
+			// HttpEntity<DeviceRegisterRequestDTO> request = new
+			// HttpEntity<>(request2.getPayload(), headers);
+			//
+			// ResponseEntity<AccessLogCentralSyncResponse> response =
+			// restTemplate.exchange(
+			// deviceSyncApi,
+			// HttpMethod.POST,
+			// request,
+			// AccessLogCentralSyncResponse.class
+			// );
+			ResponseEntity<AccessLogCentralSyncResponse> response = signedRestClient.post(
+					deviceSyncApi,
+					request2.getPayload(),
+					AccessLogCentralSyncResponse.class,
+					KeySource.CENTRAL,
+					outbox.getSecretKeyVersion());
+			// outbox.getIv());
+			// --------------------------------------------------------------------------------
+
+			try {
+				log.debug("[DeviceSyncSchedular] Response received. SyncId={} Status={} Body={}",
+						request2.getSyncId(),
+						response.getStatusCode(),
+						objectMapper.writeValueAsString(response.getBody()));
+			} catch (Exception e) {
+				log.warn("[DeviceSyncSchedular] Unable to serialize response for logging. SyncId={}",
+						request2.getSyncId(), e);
+			}
+			// --------------------------------------------------------------------------------
+
+			if (response.getBody() == null) {
+				log.error("[DeviceSyncSchedular] Device returned null response. Will retry next tick.");
+				throw new DeviceUnavailableException(
+						"Device returned null response for SyncId=" + request2.getSyncId());
+			}
+
+			return response.getBody();
+
+		} catch (HttpClientErrorException ex) {
+			log.error("[DeviceSyncSchedular] Device  rejected request (4xx) SyncId={} status={} body={}",
+					request2.getSyncId(), ex.getStatusCode(), ex.getResponseBodyAsString());
+			throw new IllegalStateException("Device  rejected request: " + ex.getStatusCode(), ex);
+
+		} catch (HttpServerErrorException ex) {
+			log.error("[DeviceSyncSchedular] Device error (5xx) SyncId={} status={}", request2.getSyncId(),
+					ex.getStatusCode());
+			throw new DeviceUnavailableException("Device 5xx error: " + ex.getStatusCode(), ex);
+
+		} catch (ResourceAccessException ex) {
+			log.error("[DeviceSyncSchedular] Could not reach Device SyncId={}", request2.getSyncId(), ex);
+			throw new DeviceUnavailableException("Device unreachable: " + ex.getMessage(), ex);
+		} catch (DeviceUnavailableException ex) {
+			throw ex;
+		} catch (Exception ex) {
+			log.error("[DeviceSyncSchedular] Unexpected error during push SyncId={}", request2.getSyncId(), ex);
+			throw new DeviceUnavailableException("Unexpected sync error: " + ex.getMessage(), ex);
+		}
+
+	}
+}
+
+
+----- FILE: src/main/java/com/dgca/bcas/scheduler/KeySyncScheduler.java [NEW] -----
+
+package com.dgca.bcas.scheduler;
+
+import java.time.LocalDateTime;
+import java.util.List;
+
+import org.springframework.http.ResponseEntity;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Component;
+import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.web.client.HttpServerErrorException;
+import org.springframework.web.client.ResourceAccessException;
+
+import com.dgca.bcas.dto.request.SetEncryptionKeyRequestDTO;
+import com.dgca.bcas.dto.response.SetEncryptionKeyResponseDTO;
+import com.dgca.bcas.entity.master.KeyManagement;
+import com.dgca.bcas.entity.sync.KeySyncOutbox;
+import com.dgca.bcas.enums.KeySource;
+import com.dgca.bcas.exception.CentralServerUnavailableException;
+import com.dgca.bcas.security.SignedRestClient;
+import com.dgca.bcas.service.KeySyncPushService;
+import com.dgca.bcas.service.KeySyncStateService;
+
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+
+@Component
+@RequiredArgsConstructor
+@Slf4j
+public class KeySyncScheduler {
+
+    private static final int BATCH_SIZE = 50;
+    private static final String SOURCE_SCHEDULER = "KeySyncScheduler";
+
+    private final KeySyncStateService keySyncStateService;
+    private final KeySyncPushService keySyncPushService;
+    private final SignedRestClient signedRestClient;
+
+    @Scheduled(fixedDelayString = "${key.sync.delay}")
+    public void scheduleKeySync() {
+
+        log.info("[{}] Triggered at {}", SOURCE_SCHEDULER, LocalDateTime.now());
+
+        List<KeySyncOutbox> batch = keySyncStateService.fetchDue(BATCH_SIZE);
+
+        if (batch.isEmpty()) {
+            log.info("[{}] No keys due for synchronization.", SOURCE_SCHEDULER);
+            return;
+        }
+
+        log.info("[{}] Processing batch of {} key(s).", SOURCE_SCHEDULER, batch.size());
+
+        for (KeySyncOutbox outbox : batch) {
+            try {
+                pushKey(outbox);
+            } catch (CentralServerUnavailableException ex) {
+                log.warn("[{}] Destination unavailable, aborting run. Remaining keys retry next tick.",
+                        SOURCE_SCHEDULER);
+                return;
+            }
+        }
+
+        log.info("[{}] Execution finished at {}", SOURCE_SCHEDULER, LocalDateTime.now());
+    }
+
+    private void pushKey(KeySyncOutbox outbox) {
+
+        Long syncId = outbox.getSyncId();
+
+        // Optimistic claim - another instance or an overlapping tick may already own this row.
+        if (!keySyncStateService.markProcessing(syncId)) {
+            log.info("[{}] SyncId={} already claimed elsewhere, skipping.", SOURCE_SCHEDULER, syncId);
+            return;
+        }
+
+        KeySource destination = outbox.getDestination();
+
+        try {
+            KeyManagement transportSecret = keySyncPushService.resolveTransportSecret(
+                    destination, outbox.getKey().getVendorCode());
+
+            SetEncryptionKeyRequestDTO request = keySyncPushService.buildRequest(outbox, transportSecret);
+
+            ResponseEntity<SetEncryptionKeyResponseDTO> response = signedRestClient.post(
+                    keySyncPushService.resolveUrl(destination),
+                    request,
+                    SetEncryptionKeyResponseDTO.class,
+                    destination,
+                    transportSecret.getKeyVersion());
+
+            handleResponse(syncId, destination, response.getBody());
+
+        } catch (HttpServerErrorException | ResourceAccessException ex) {
+            // Transient - back off and try again rather than burning the attempt budget instantly.
+            log.error("[{}] Destination {} unreachable for SyncId={}.", SOURCE_SCHEDULER, destination, syncId, ex);
+            keySyncStateService.markForRetry(syncId, ex.getMessage());
+            throw new CentralServerUnavailableException("Key destination unavailable: " + ex.getMessage(), ex);
+
+        } catch (HttpClientErrorException ex) {
+            // Permanent - the destination rejected the envelope; retrying cannot help.
+            log.error("[{}] Destination {} rejected SyncId={} status={}",
+                    SOURCE_SCHEDULER, destination, syncId, ex.getStatusCode());
+            keySyncStateService.markFailed(syncId, "Rejected with " + ex.getStatusCode());
+
+        } catch (Exception ex) {
+            log.error("[{}] Failed to push SyncId={} to {}.", SOURCE_SCHEDULER, syncId, destination, ex);
+            keySyncStateService.markForRetry(syncId, ex.getMessage());
+        }
+    }
+
+    private void handleResponse(Long syncId, KeySource destination, SetEncryptionKeyResponseDTO response) {
+
+        if (response == null || response.getStatus() == null) {
+            log.error("[{}] Null response from {} for SyncId={}.", SOURCE_SCHEDULER, destination, syncId);
+            keySyncStateService.markForRetry(syncId, "Null response from " + destination);
+            return;
+        }
+
+        if ("SUCCESS".equalsIgnoreCase(response.getStatus().trim())) {
+            keySyncStateService.markSynced(syncId);
+            log.info("[{}] Key delivered to {} for SyncId={}.", SOURCE_SCHEDULER, destination, syncId);
+            return;
+        }
+
+        // Explicit FAILURE in the body is the destination's verdict - treat as permanent.
+        keySyncStateService.markFailed(syncId, response.getErrorMessage());
+        log.warn("[{}] {} returned FAILURE for SyncId={} | Error={}",
+                SOURCE_SCHEDULER, destination, syncId, response.getErrorMessage());
+    }
+}
+
+
+----- FILE: src/main/java/com/dgca/bcas/scheduler/SecurityAlertSyncScheduler.java [MODIFIED] -----
+
+package com.dgca.bcas.scheduler;
+
+import java.time.LocalDateTime;
+import java.util.List;
+
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.ResponseEntity;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Component;
+import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.web.client.HttpServerErrorException;
+import org.springframework.web.client.ResourceAccessException;
+
+import com.dgca.bcas.dto.request.AlertSyncRequestDTO;
+import com.dgca.bcas.dto.request.AlertsLogCentralRequest;
+import com.dgca.bcas.dto.response.AccessLogCentralSyncResponse;
+import com.dgca.bcas.entity.sync.SyncInboxDevice;
+import com.dgca.bcas.entity.sync.SyncOutboxCentral;
+import com.dgca.bcas.enums.KeySource;
+import com.dgca.bcas.enums.ProcessingStatus;
+import com.dgca.bcas.exception.CentralServerUnavailableException;
+import com.dgca.bcas.security.SignedRestClient;
+import com.dgca.bcas.service.SecurityAlertService;
+import com.dgca.bcas.service.SyncIngestionService;
+import com.dgca.bcas.service.SyncPreConditionService;
+import com.fasterxml.jackson.databind.ObjectMapper;
+
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+
+@Component
+@RequiredArgsConstructor
+@Slf4j
+public class SecurityAlertSyncScheduler {
+
+    private final SecurityAlertService securityAlertService;
+    private final ObjectMapper objectMapper;
+    private final SyncIngestionService syncIngestionService;
+    private final SignedRestClient signedRestClient;
+    private final SyncPreConditionService syncPreConditionService;
+
+    @Value("${central.server.security-alert.url}")
+    private String centralAlertSyncApi;
+
+    private static final String DEVICE_SECURITY_ALERT_SYNC = "DEVICE_SECURITY_ALERT_SYNC";
+    private static final String sourceScheduler = "SecurityAlertSyncScheduler";
+
+    @Scheduled(fixedDelayString = "${security.log.sync.delay}")
+    public void scheduleAlertSync() {
+
+        log.info("[SecurityAlertSyncScheduler] Triggered at {}", LocalDateTime.now());
+        LocalDateTime schedulerStartTime = LocalDateTime.now();
+
+        try {
+            processReceivedRecords(schedulerStartTime);
+        } catch (CentralServerUnavailableException ex) {
+            log.warn("[SecurityAlertSyncScheduler] Central server unavailable during RECEIVED phase. " +
+                    "Skipping FAILED retry phase. Will retry next tick.");
+            return;
+        }
+
+        try {
+            processFailedRecords(schedulerStartTime);
+        } catch (CentralServerUnavailableException ex) {
+            log.warn("[SecurityAlertSyncScheduler] Central server unavailable during FAILED retry phase. " +
+                    "Will retry next tick.");
+        }
+
+        log.info("[SecurityAlertSyncScheduler] Execution finished at {}", LocalDateTime.now());
+    }
+
+    private void processReceivedRecords(LocalDateTime cutoff) {
+        log.info("[SecurityAlertSyncScheduler] Came to ProcessReceivedRecords");
+
+        List<SyncInboxDevice> batch = securityAlertService.fetchByStatus(
+                ProcessingStatus.RECEIVED, cutoff, DEVICE_SECURITY_ALERT_SYNC);
+
+        while (!batch.isEmpty()) {
+            log.info("[SecurityAlertSyncScheduler] RECEIVED phase — processing batch of {} alerts.", batch.size());
+
+            for (SyncInboxDevice inbox : batch) {
+                processInboxRecord(inbox); // throws CentralServerUnavailableException → exits loop
+            }
+
+            batch = securityAlertService.fetchByStatus(ProcessingStatus.RECEIVED, cutoff, DEVICE_SECURITY_ALERT_SYNC);
+        }
+
+        log.info("[SecurityAlertSyncScheduler] RECEIVED phase complete.");
+    }
+
+    private void processFailedRecords(LocalDateTime cutoff) {
+        log.info("[SecurityAlertSyncScheduler] Came to processFailedRecords");
+
+        List<SyncInboxDevice> batch = securityAlertService.fetchByStatus(
+                ProcessingStatus.FAILED, cutoff, DEVICE_SECURITY_ALERT_SYNC);
+
+        if (batch.isEmpty()) {
+            log.info("[SecurityAlertSyncScheduler] FAILED retry phase — no alerts to retry.");
+            return;
+        }
+
+        log.info("[SecurityAlertSyncScheduler] FAILED retry phase — retrying batch of {} alerts.", batch.size());
+
+        for (SyncInboxDevice inbox : batch) {
+            processInboxRecord(inbox); // throws CentralServerUnavailableException → exits loop
+        }
+
+        log.info("[SecurityAlertSyncScheduler] FAILED retry phase complete.");
+    }
+
+    public void processInboxRecord(SyncInboxDevice inbox) {
+        log.info("[SecurityAlertSyncScheduler] Came to processInboxRecord for SyncId={}", inbox.getSyncId());
+        SyncOutboxCentral outbox = null;
+
+        try {
+            if (!syncPreConditionService.isDestinationReadyForKey(
+                    inbox.getPayload().getEncryptionKey(),
+                    KeySource.CENTRAL, inbox.getSyncId(),
+                    sourceScheduler)) {
+                return;
+            }
+
+            AlertSyncRequestDTO payload = objectMapper.treeToValue(
+                    inbox.getPayload().getPayloadData(),
+                    AlertSyncRequestDTO.class);
+
+            outbox = securityAlertService.createOutboxEntry(inbox, sourceScheduler);
+
+            AlertsLogCentralRequest request = AlertsLogCentralRequest.builder()
+                    .syncId(inbox.getSyncId())
+                    .payload(payload)
+                    .build();
+
+            AccessLogCentralSyncResponse response = pushToCentralServer(request, outbox);
+
+            securityAlertService.handleCentralResponse(inbox, outbox, response, sourceScheduler);
+
+        } catch (CentralServerUnavailableException ex) {
+            // server is down. Mark outbox FAILED for audit, inbox unchanged.
+            log.error("[SecurityAlertSyncScheduler] Server unavailable for SyncId={}. Stopping run.",
+                    inbox.getSyncId(), ex);
+            if (outbox != null) {
+                syncIngestionService.markCentralOutboxFailed(outbox.getSyncId(), ex.getMessage());
+            }
+            throw ex; // propagates up to processReceivedRecords / processFailedRecords → stops run
+
+        } catch (Exception ex) {
+            // Permanent failure — bad data, deserialization error, 4xx
+            log.error("[SecurityAlertSyncScheduler] Permanent failure for SyncId={}. Marking FAILED and continuing.",
+                    inbox.getSyncId(), ex);
+            if (outbox != null) {
+                syncIngestionService.markCentralOutboxFailed(outbox.getSyncId(), ex.getMessage());
+            }
+            securityAlertService.markInboxFailed(inbox.getSyncId(), ex.getMessage());
+            // does NOT rethrow — continues to next record
+        }
+    }
+
+    private AccessLogCentralSyncResponse pushToCentralServer(AlertsLogCentralRequest req, SyncOutboxCentral outbox) {
+        try {
+            // HttpHeaders headers = new HttpHeaders();
+            // headers.setContentType(MediaType.APPLICATION_JSON);
+            // HttpEntity<AlertSyncRequestDTO> request = new HttpEntity<>(req.getPayload(),
+            // headers);
+            //
+            // ResponseEntity<AccessLogCentralSyncResponse> response =
+            // restTemplate.exchange(
+            // centralAlertSyncApi,
+            // HttpMethod.POST,
+            // request,
+            // AccessLogCentralSyncResponse.class
+            // );
+            ResponseEntity<AccessLogCentralSyncResponse> response = signedRestClient.post(
+                    centralAlertSyncApi,
+                    req.getPayload(),
+                    AccessLogCentralSyncResponse.class,
+                    KeySource.CENTRAL,
+                    outbox.getSecretKeyVersion());
+            // outbox.getIv());
+
+            if (response.getBody() == null) {
+                log.error("[SecurityAlertSyncScheduler] Central server returned null response. Will retry next tick.");
+                throw new CentralServerUnavailableException(
+                        "Central server returned null response for SyncId=" + req.getSyncId());
+            }
+
+            return response.getBody();
+
+        } catch (HttpClientErrorException ex) {
+            log.error("[SecurityAlertSyncScheduler] Central server rejected request (4xx) SyncId={} status={} body={}",
+                    req.getSyncId(), ex.getStatusCode(), ex.getResponseBodyAsString());
+            throw new IllegalStateException("Central server rejected request: " + ex.getStatusCode(), ex);
+
+        } catch (HttpServerErrorException ex) {
+            log.error("[SecurityAlertSyncScheduler] Central server error (5xx) SyncId={} status={}", req.getSyncId(),
+                    ex.getStatusCode());
+            throw new CentralServerUnavailableException("Central server 5xx error: " + ex.getStatusCode(), ex);
+
+        } catch (ResourceAccessException ex) {
+            log.error("[SecurityAlertSyncScheduler] Could not reach central server SyncId={}", req.getSyncId(), ex);
+            throw new CentralServerUnavailableException("Central server unreachable: " + ex.getMessage(), ex);
+        } catch (CentralServerUnavailableException ex) {
+            throw ex;
+        } catch (Exception ex) {
+            // Unknown
+            log.error("[SecurityAlertSyncScheduler] Unexpected error during push SyncId={}", req.getSyncId(), ex);
+            throw new CentralServerUnavailableException("Unexpected sync error: " + ex.getMessage(), ex);
+        }
+
+    }
+
+    // @Scheduled(fixedDelay = 10 * 60 * 1000) // 10 mins
+    // @Scheduled(fixedDelay=10000)
+    // public void scheduleSecurityAlertSync() {
+    // log.info("[SecurityAlertSyncScheduler] Triggered at {}",
+    // LocalDateTime.now());
+    //
+    // LocalDateTime cutoff = LocalDateTime.now();
+    // Set<String> failedThisTick = new HashSet<>();
+    // int totalSent = 0;
+    // int totalFailed = 0;
+    //
+    // try {
+    // List<SecurityAlert> batch = securityAlertService
+    // .fetchUnsyncedAlerts(cutoff, failedThisTick);
+    //
+    // while (!batch.isEmpty()) {
+    //
+    // log.info("[SecurityAlertSyncScheduler] Processing batch of {} alerts.",
+    // batch.size());
+    //
+    // List<String> sentTxnIds = batch.stream()
+    // .map(SecurityAlert::getTxnId)
+    // .filter(Objects::nonNull)
+    // .toList();
+    //
+    // AlertSyncRequestDTO payload = buildPayload(batch);
+    // Long syncId = securityAlertService.savePayloadAndOutboxEntry(payload);
+    //
+    // List<String> failedTxnIds = pushAndHandleFailure(payload, syncId);
+    //
+    // securityAlertService.markSyncResults(sentTxnIds, failedTxnIds);
+    // securityAlertService.markOutboxSuccess(syncId);
+    //
+    // totalSent += sentTxnIds.size();
+    // totalFailed += failedTxnIds.size();
+    //
+    // if (!failedTxnIds.isEmpty()) {
+    // failedThisTick.addAll(failedTxnIds);
+    // log.warn("[SecurityAlertSyncScheduler] {} txnId(s) failed. " +
+    // "Excluded from remaining batches this tick.",
+    // failedTxnIds.size());
+    // }
+    //
+    // batch = securityAlertService.fetchUnsyncedAlerts(cutoff, failedThisTick);
+    // }
+    //
+    // log.info("[SecurityAlertSyncScheduler] Tick complete. " +
+    // "Total sent: {}, Total failed: {}", totalSent, totalFailed);
+    //
+    // } catch (Exception ex) {
+    // log.error("[SecurityAlertSyncScheduler] Unexpected failure. " +
+    // "Will retry next tick.", ex);
+    // }
+    //
+    // log.info("[SecurityAlertSyncScheduler] Execution finished at {}",
+    // LocalDateTime.now());
+    // }
+
+    // Mapping
+
+    // private AlertSyncRequestDTO buildPayload(List<SecurityAlert> alerts) {
+    // List<AlertDTO> alertDTOs = alerts.stream()
+    // .map(alert -> AlertDTO.builder()
+    // .txnId(alert.getTxnId())
+    // .deviceId(alert.getDeviceId())
+    // .deviceSerialNo(alert.getDeviceSerialNo())
+    // .terminalCode(alert.getTerminalCode())
+    // .zoneCode(alert.getZoneCode())
+    // .alertType(alert.getAlertType())
+    // .severity(alert.getSeverity())
+    // .description(alert.getDescription())
+    // .raisedTime(alert.getRaisedTime())
+    // .build())
+    // .toList();
+    //
+    // return AlertSyncRequestDTO.builder()
+    // .deviceAlerts(alertDTOs)
+    // .build();
+    // }
+    //
+
+}
+
+----- FILE: src/main/java/com/dgca/bcas/scheduler/SetDeviceKeySyncStatusScheduler.java [MODIFIED] -----
+
+package com.dgca.bcas.scheduler;
+
+import java.time.LocalDateTime;
+import java.util.List;
+
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Component;
+import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.web.client.HttpServerErrorException;
+import org.springframework.web.client.ResourceAccessException;
+
+import com.dgca.bcas.dto.request.SetDeviceKeyCentralRequest;
+import com.dgca.bcas.dto.request.SetDeviceKeySyncStatusRequestDTO;
+import com.dgca.bcas.dto.response.SetDeviceKeySyncStatusResponseDTO;
+import com.dgca.bcas.entity.sync.SyncInboxDevice;
+import com.dgca.bcas.entity.sync.SyncOutboxCentral;
+import com.dgca.bcas.enums.KeySource;
+import com.dgca.bcas.enums.ProcessingStatus;
+import com.dgca.bcas.exception.CentralServerUnavailableException;
+import com.dgca.bcas.security.SignedRestClient;
+import com.dgca.bcas.service.SetDeviceKeySyncStatusSchedulerService;
+import com.dgca.bcas.service.SyncIngestionService;
+import com.dgca.bcas.service.SyncPreConditionService;
+import com.fasterxml.jackson.databind.ObjectMapper;
+
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+
+@Component
+@RequiredArgsConstructor
+@Slf4j
+public class SetDeviceKeySyncStatusScheduler {
+    private final SetDeviceKeySyncStatusSchedulerService schedulerService;
+    private final ObjectMapper objectMapper;
+    private final SyncIngestionService syncIngestionService;
+
+    private final SignedRestClient signedRestClient;
+    private final SyncPreConditionService syncPreConditionService;
+
+    @Value("${central.server.device-key-sync.url}")
+    private String deviceKeySyncUrl;
+
+    private static final String DEVICE_KEY_SYNC_STATUS = "DEVICE_KEY_SYNC_STATUS";
+    private static final String SOURCE_SCHEDULER = "SetDeviceKeySyncStatusScheduler";
+
+    @Scheduled(fixedDelayString = "${device.key.sync.delay}")
+    public void scheduleDeviceKeySync() {
+        log.info("[SetDeviceKeySyncStatusScheduler] Triggered at {}", LocalDateTime.now());
+        LocalDateTime schedulerStartTime = LocalDateTime.now();
+        try {
+            processReceivedRecords(schedulerStartTime);
+        } catch (CentralServerUnavailableException ex) {
+
+            log.warn(
+                    "[SetDeviceKeySyncStatusScheduler] Central server unavailable during RECEIVED phase. Skipping FAILED retry phase.");
+            return;
+        }
+        try {
+            processFailedRecords(schedulerStartTime);
+        } catch (CentralServerUnavailableException ex) {
+            log.warn("[SetDeviceKeySyncStatusScheduler] Central server unavailable during FAILED retry phase.");
+        }
+        log.info("[SetDeviceKeySyncStatusScheduler] Execution finished at {}", LocalDateTime.now());
+    }
+
+    private void processReceivedRecords(LocalDateTime cutoff) {
+        log.info("[SetDeviceKeySyncStatusScheduler] Processing RECEIVED records");
+        List<SyncInboxDevice> batch = schedulerService.fetchByStatus(
+                ProcessingStatus.RECEIVED,
+                cutoff,
+                DEVICE_KEY_SYNC_STATUS);
+        while (!batch.isEmpty()) {
+            log.info("[SetDeviceKeySyncStatusScheduler] Processing {} RECEIVED records", batch.size());
+            for (SyncInboxDevice inbox : batch) {
+                processInboxRecord(inbox);
+            }
+            batch = schedulerService.fetchByStatus(
+                    ProcessingStatus.RECEIVED,
+                    cutoff,
+                    DEVICE_KEY_SYNC_STATUS);
+        }
+        log.info("[SetDeviceKeySyncStatusScheduler] RECEIVED phase completed.");
+    }
+
+    private void processFailedRecords(LocalDateTime cutoff) {
+        log.info("[SetDeviceKeySyncStatusScheduler] Processing FAILED records");
+        List<SyncInboxDevice> batch = schedulerService.fetchByStatus(
+                ProcessingStatus.FAILED,
+                cutoff,
+                DEVICE_KEY_SYNC_STATUS);
+        if (batch.isEmpty()) {
+            log.info("[SetDeviceKeySyncStatusScheduler] No FAILED records found.");
+            return;
+        }
+        log.info("[SetDeviceKeySyncStatusScheduler] Retrying {} FAILED records", batch.size());
+        for (SyncInboxDevice inbox : batch) {
+            processInboxRecord(inbox);
+        }
+        log.info("[SetDeviceKeySyncStatusScheduler] FAILED retry completed.");
+    }
+
+    private void processInboxRecord(SyncInboxDevice inbox) {
+        log.info("[SetDeviceKeySyncStatusScheduler] Processing SyncId={}", inbox.getSyncId());
+        SyncOutboxCentral outbox = null;
+        try {
+            if (!syncPreConditionService.isDestinationReadyForKey(
+                    inbox.getPayload().getEncryptionKey(),
+                    KeySource.CENTRAL, inbox.getSyncId(),
+                    SOURCE_SCHEDULER)) {
+                return;
+            }
+
+            SetDeviceKeySyncStatusRequestDTO payload = objectMapper.treeToValue(
+                    inbox.getPayload().getPayloadData(),
+                    SetDeviceKeySyncStatusRequestDTO.class);
+
+            outbox = schedulerService.createOutboxEntry(inbox, SOURCE_SCHEDULER);
+
+            SetDeviceKeyCentralRequest request = SetDeviceKeyCentralRequest.builder()
+                    .syncId(inbox.getSyncId())
+                    .payload(payload)
+                    .build();
+
+            SetDeviceKeySyncStatusResponseDTO response = pushToCentralServer(request, outbox);
+
+            schedulerService.handleCentralResponse(
+                    inbox,
+                    outbox,
+                    response,
+                    SOURCE_SCHEDULER);
+
+        } catch (CentralServerUnavailableException ex) {
+
+            log.error("[SetDeviceKeySyncStatusScheduler] Central server unavailable for SyncId={}",
+                    inbox.getSyncId(), ex);
+
+            if (outbox != null) {
+                syncIngestionService.markCentralOutboxFailed(
+                        outbox.getSyncId(),
+                        ex.getMessage());
+            }
+
+            throw ex;
+
+        } catch (Exception ex) {
+
+            log.error("[SetDeviceKeySyncStatusScheduler] Permanent failure for SyncId={}",
+                    inbox.getSyncId(), ex);
+
+            if (outbox != null) {
+                syncIngestionService.markCentralOutboxFailed(
+                        outbox.getSyncId(),
+                        ex.getMessage());
+            }
+
+            schedulerService.markInboxFailed(
+                    inbox.getSyncId(),
+                    ex.getMessage());
+        }
+    }
+
+    private SetDeviceKeySyncStatusResponseDTO pushToCentralServer(
+            SetDeviceKeyCentralRequest req, SyncOutboxCentral outbox) {
+
+        try {
+
+            HttpHeaders headers = new HttpHeaders();
+            headers.setContentType(MediaType.APPLICATION_JSON);
+
+            // HttpEntity<SetDeviceKeySyncStatusRequestDTO> request = new
+            // HttpEntity<>(req.getPayload(), headers);
+
+            // ResponseEntity<SetDeviceKeySyncStatusResponseDTO> response =
+            // signedRestClient.post(
+            // deviceKeySyncUrl,
+            // req.getPayload(),
+            // SetDeviceKeySyncStatusResponseDTO.class);
+            ResponseEntity<SetDeviceKeySyncStatusResponseDTO> response = signedRestClient.post(
+                    deviceKeySyncUrl,
+                    req.getPayload(),
+                    SetDeviceKeySyncStatusResponseDTO.class,
+                    KeySource.CENTRAL,
+                    outbox.getSecretKeyVersion());
+
+            if (response.getBody() == null) {
+
+                log.error("[SetDeviceKeySyncStatusScheduler] Central server returned null response.");
+
+                throw new CentralServerUnavailableException(
+                        "Central server returned null response for SyncId="
+                                + req.getSyncId());
+            }
+
+            return response.getBody();
+
+        } catch (HttpClientErrorException ex) {
+
+            log.error(
+                    "[SetDeviceKeySyncStatusScheduler] Central server rejected request (4xx) SyncId={} status={} body={}",
+                    req.getSyncId(),
+                    ex.getStatusCode(),
+                    ex.getResponseBodyAsString());
+
+            throw new IllegalStateException(
+                    "Central server rejected request: " + ex.getStatusCode(),
+                    ex);
+
+        } catch (HttpServerErrorException ex) {
+
+            log.error("[SetDeviceKeySyncStatusScheduler] Central server error (5xx) SyncId={} status={}",
+                    req.getSyncId(),
+                    ex.getStatusCode());
+
+            throw new CentralServerUnavailableException(
+                    "Central server 5xx error: " + ex.getStatusCode(),
+                    ex);
+
+        } catch (ResourceAccessException ex) {
+
+            log.error("[SetDeviceKeySyncStatusScheduler] Could not reach central server SyncId={}",
+                    req.getSyncId(),
+                    ex);
+
+            throw new CentralServerUnavailableException(
+                    "Central server unreachable: " + ex.getMessage(),
+                    ex);
+
+        } catch (CentralServerUnavailableException ex) {
+
+            throw ex;
+
+        } catch (Exception ex) {
+
+            log.error("[SetDeviceKeySyncStatusScheduler] Unexpected error during push SyncId={}",
+                    req.getSyncId(),
+                    ex);
+
+            throw new CentralServerUnavailableException(
+                    "Unexpected sync error: " + ex.getMessage(),
+                    ex);
+        }
+    }
+}
+
+----- FILE: src/main/java/com/dgca/bcas/scheduler/UpdateDeviceStatusScheduler.java [MODIFIED] -----
+
+package com.dgca.bcas.scheduler;
+
+import java.time.LocalDateTime;
+import java.util.List;
+
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.ResponseEntity;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Component;
+import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.web.client.HttpServerErrorException;
+import org.springframework.web.client.ResourceAccessException;
+import org.springframework.web.client.RestTemplate;
+
+import com.dgca.bcas.dto.request.UpdateDeviceStatusCentralRequest;
+import com.dgca.bcas.dto.request.UpdateDeviceStatusRequestDTO;
+import com.dgca.bcas.dto.response.UpdateDeviceStatusResponseDTO;
+import com.dgca.bcas.entity.sync.SyncInboxDevice;
+import com.dgca.bcas.entity.sync.SyncOutboxCentral;
+import com.dgca.bcas.enums.KeySource;
+import com.dgca.bcas.enums.ProcessingStatus;
+import com.dgca.bcas.exception.CentralServerUnavailableException;
+import com.dgca.bcas.security.SignedRestClient;
+import com.dgca.bcas.service.SyncIngestionService;
+import com.dgca.bcas.service.SyncPreConditionService;
+import com.dgca.bcas.service.UpdateDeviceStatusSchedulerService;
+import com.fasterxml.jackson.databind.ObjectMapper;
+
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+
+@Component
+@RequiredArgsConstructor
+@Slf4j
+public class UpdateDeviceStatusScheduler {
+    private final UpdateDeviceStatusSchedulerService schedulerService;
+    private final RestTemplate restTemplate;
+    private final ObjectMapper objectMapper;
+    private final SyncIngestionService syncIngestionService;
+    private final SignedRestClient signedRestClient;
+    private final SyncPreConditionService syncPreConditionService;
+
+    @Value("${central.server.update-device-status.url}")
+    private String updateDeviceStatusUrl;
+
+    private static final String UPDATE_AEP_DEVICE_SYNC_STATUS = "UPDATE_AEP_DEVICE_SYNC_STATUS";
+    private static final String SOURCE_SCHEDULER = "UpdateDeviceStatusScheduler";
+
+    @Scheduled(fixedDelayString = "${update.device.status.sync.delay}")
+    public void scheduleUpdateDeviceStatusSync() {
+        log.info("[UpdateDeviceStatusScheduler] Triggered at {}", LocalDateTime.now());
+
+        LocalDateTime schedulerStartTime = LocalDateTime.now();
+
+        try {
+            processReceivedRecords(schedulerStartTime);
+        } catch (CentralServerUnavailableException ex) {
+
+            log.warn(
+                    "[UpdateDeviceStatusScheduler] Central server unavailable during RECEIVED phase. Skipping FAILED retry phase.");
+
+            return;
+        }
+
+        try {
+            processFailedRecords(schedulerStartTime);
+        } catch (CentralServerUnavailableException ex) {
+
+            log.warn("[UpdateDeviceStatusScheduler] Central server unavailable during FAILED retry phase.");
+        }
+
+        log.info("[UpdateDeviceStatusScheduler] Execution finished at {}", LocalDateTime.now());
+    }
+
+    private void processReceivedRecords(LocalDateTime cutoff) {
+
+        log.info("[UpdateDeviceStatusScheduler] Processing RECEIVED records");
+
+        List<SyncInboxDevice> batch = schedulerService.fetchByStatus(
+                ProcessingStatus.RECEIVED,
+                cutoff,
+                UPDATE_AEP_DEVICE_SYNC_STATUS);
+
+        while (!batch.isEmpty()) {
+
+            log.info("[UpdateDeviceStatusScheduler] Processing batch of {} records", batch.size());
+
+            for (SyncInboxDevice inbox : batch) {
+                processInboxRecord(inbox);
+            }
+
+            batch = schedulerService.fetchByStatus(
+                    ProcessingStatus.RECEIVED,
+                    cutoff,
+                    UPDATE_AEP_DEVICE_SYNC_STATUS);
+        }
+
+        log.info("[UpdateDeviceStatusScheduler] RECEIVED phase completed.");
+    }
+
+    private void processFailedRecords(LocalDateTime cutoff) {
+
+        log.info("[UpdateDeviceStatusScheduler] Processing FAILED records");
+
+        List<SyncInboxDevice> batch = schedulerService.fetchByStatus(
+                ProcessingStatus.FAILED,
+                cutoff,
+                UPDATE_AEP_DEVICE_SYNC_STATUS);
+
+        if (batch.isEmpty()) {
+
+            log.info("[UpdateDeviceStatusScheduler] No FAILED records found.");
+
+            return;
+        }
+
+        log.info("[UpdateDeviceStatusScheduler] Retrying {} FAILED records", batch.size());
+
+        for (SyncInboxDevice inbox : batch) {
+            processInboxRecord(inbox);
+        }
+
+        log.info("[UpdateDeviceStatusScheduler] FAILED retry completed.");
+    }
+
+    private void processInboxRecord(SyncInboxDevice inbox) {
+
+        log.info("[UpdateDeviceStatusScheduler] Processing SyncId={}", inbox.getSyncId());
+
+        SyncOutboxCentral outbox = null;
+
+        try {
+            if (!syncPreConditionService.isDestinationReadyForKey(
+                    inbox.getPayload().getEncryptionKey(),
+                    KeySource.CENTRAL, inbox.getSyncId(),
+                    SOURCE_SCHEDULER)) {
+                return;
+            }
+
+            UpdateDeviceStatusRequestDTO payload = objectMapper.treeToValue(
+                    inbox.getPayload().getPayloadData(),
+                    UpdateDeviceStatusRequestDTO.class);
+
+            outbox = schedulerService.createOutboxEntry(
+                    inbox,
+                    SOURCE_SCHEDULER);
+
+            UpdateDeviceStatusCentralRequest request = UpdateDeviceStatusCentralRequest.builder()
+                    .syncId(inbox.getSyncId())
+                    .payload(payload)
+                    .build();
+
+            UpdateDeviceStatusResponseDTO response = pushToCentralServer(request, outbox);
+
+            schedulerService.handleCentralResponse(
+                    inbox,
+                    outbox,
+                    response,
+                    SOURCE_SCHEDULER);
+
+        } catch (CentralServerUnavailableException ex) {
+
+            log.error("[UpdateDeviceStatusScheduler] Server unavailable for SyncId={}. Stopping run.",
+                    inbox.getSyncId(), ex);
+
+            if (outbox != null) {
+                syncIngestionService.markCentralOutboxFailed(
+                        outbox.getSyncId(),
+                        ex.getMessage());
+            }
+
+            throw ex;
+
+        } catch (Exception ex) {
+
+            log.error("[UpdateDeviceStatusScheduler] Permanent failure for SyncId={}. Marking FAILED and continuing.",
+                    inbox.getSyncId(), ex);
+
+            if (outbox != null) {
+                syncIngestionService.markCentralOutboxFailed(
+                        outbox.getSyncId(),
+                        ex.getMessage());
+            }
+
+            schedulerService.markInboxFailed(
+                    inbox.getSyncId(),
+                    ex.getMessage());
+        }
+    }
+
+    private UpdateDeviceStatusResponseDTO pushToCentralServer(
+            UpdateDeviceStatusCentralRequest req, SyncOutboxCentral outbox) {
+
+        try {
+
+            // HttpHeaders headers = new HttpHeaders();
+            // headers.setContentType(MediaType.APPLICATION_JSON);
+            //
+            // HttpEntity<UpdateDeviceStatusRequestDTO> request =
+            // new HttpEntity<>(req.getPayload(), headers);
+            //
+            // ResponseEntity<UpdateDeviceStatusResponseDTO> response =
+            // restTemplate.exchange(
+            // updateDeviceStatusUrl,
+            // HttpMethod.POST,
+            // request,
+            // UpdateDeviceStatusResponseDTO.class);
+
+            ResponseEntity<UpdateDeviceStatusResponseDTO> response = signedRestClient.post(
+                    updateDeviceStatusUrl,
+                    req.getPayload(),
+                    UpdateDeviceStatusResponseDTO.class,
+                    KeySource.CENTRAL,
+                    outbox.getSecretKeyVersion());
+
+            if (response.getBody() == null) {
+
+                log.error("[UpdateDeviceStatusScheduler] Central server returned null response.");
+
+                throw new CentralServerUnavailableException(
+                        "Central server returned null response for SyncId="
+                                + req.getSyncId());
+            }
+
+            return response.getBody();
+
+        } catch (HttpClientErrorException ex) {
+
+            log.error("[UpdateDeviceStatusScheduler] Central server rejected request (4xx) SyncId={} status={} body={}",
+                    req.getSyncId(),
+                    ex.getStatusCode(),
+                    ex.getResponseBodyAsString());
+
+            throw new IllegalStateException(
+                    "Central server rejected request: " + ex.getStatusCode(),
+                    ex);
+
+        } catch (HttpServerErrorException ex) {
+
+            log.error("[UpdateDeviceStatusScheduler] Central server error (5xx) SyncId={} status={}",
+                    req.getSyncId(),
+                    ex.getStatusCode());
+
+            throw new CentralServerUnavailableException(
+                    "Central server 5xx error: " + ex.getStatusCode(),
+                    ex);
+
+        } catch (ResourceAccessException ex) {
+
+            log.error("[UpdateDeviceStatusScheduler] Could not reach central server SyncId={}",
+                    req.getSyncId(),
+                    ex);
+
+            throw new CentralServerUnavailableException(
+                    "Central server unreachable: " + ex.getMessage(),
+                    ex);
+
+        } catch (CentralServerUnavailableException ex) {
+
+            throw ex;
+
+        } catch (Exception ex) {
+
+            log.error("[UpdateDeviceStatusScheduler] Unexpected error during push SyncId={}",
+                    req.getSyncId(),
+                    ex);
+
+            throw new CentralServerUnavailableException(
+                    "Unexpected sync error: " + ex.getMessage(),
+                    ex);
+        }
+    }
+}
+
+----- FILE: src/main/java/com/dgca/bcas/security/AesEncryptionService.java [MODIFIED] -----
+
+package com.dgca.bcas.security;
+
+import java.nio.charset.StandardCharsets;
+import java.security.SecureRandom;
+import java.util.Arrays;
+import java.util.Base64;
+
+import javax.crypto.Cipher;
+import javax.crypto.spec.GCMParameterSpec;
+import javax.crypto.spec.SecretKeySpec;
+
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Component;
+
+@Component
+public class AesEncryptionService implements KeyCipherService{
+
+    private static final String AES_ALGORITHM = "AES";
+    private static final String AES_TRANSFORMATION = "AES/GCM/NoPadding";
+
+    private static final int GCM_TAG_LENGTH = 128;
+    private static final int IV_LENGTH = 12;
+
+    private final String keyCipherSecret;
+
+    private final SecureRandom secureRandom = new SecureRandom();
+
+    public AesEncryptionService(
+            @Value("${bcas.key-cipher.secret}") String keyCipherSecret) {
+
+        if (keyCipherSecret == null
+                || keyCipherSecret.getBytes(StandardCharsets.UTF_8).length != 32) {
+            throw new IllegalStateException(
+                    "bcas.key-cipher.secret must be exactly 32 bytes (AES-256)");
+        }
+        this.keyCipherSecret = keyCipherSecret;
+    }
+
+    public String encrypt(String plainText) {
+        try {
+            if (plainText == null) {
+                return null;
+            }
+
+            byte[] iv = new byte[IV_LENGTH];
+            secureRandom.nextBytes(iv);
+
+            SecretKeySpec secretKeySpec = new SecretKeySpec(
+                    keyCipherSecret.getBytes(StandardCharsets.UTF_8),
+                    AES_ALGORITHM
+            );
+
+            Cipher cipher = Cipher.getInstance(AES_TRANSFORMATION);
+            GCMParameterSpec gcmParameterSpec = new GCMParameterSpec(GCM_TAG_LENGTH, iv);
+
+            cipher.init(Cipher.ENCRYPT_MODE, secretKeySpec, gcmParameterSpec);
+
+            byte[] encryptedBytes = cipher.doFinal(plainText.getBytes(StandardCharsets.UTF_8));
+
+            byte[] encryptedDataWithIv = new byte[IV_LENGTH + encryptedBytes.length];
+
+            System.arraycopy(iv, 0, encryptedDataWithIv, 0, IV_LENGTH);
+            System.arraycopy(encryptedBytes, 0, encryptedDataWithIv, IV_LENGTH, encryptedBytes.length);
+
+            return Base64.getEncoder().encodeToString(encryptedDataWithIv);
+
+        } catch (Exception ex) {
+            throw new RuntimeException("Error occurred while encrypting data", ex);
+        }
+    }
+
+    public String decrypt(String encryptedText) {
+        try {
+            if (encryptedText == null) {
+                return null;
+            }
+
+            byte[] encryptedDataWithIv = Base64.getDecoder().decode(encryptedText);
+
+            byte[] iv = new byte[IV_LENGTH];
+            byte[] encryptedBytes = new byte[encryptedDataWithIv.length - IV_LENGTH];
+
+            System.arraycopy(encryptedDataWithIv, 0, iv, 0, IV_LENGTH);
+            System.arraycopy(encryptedDataWithIv, IV_LENGTH, encryptedBytes, 0, encryptedBytes.length);
+
+            SecretKeySpec secretKeySpec = new SecretKeySpec(
+                    keyCipherSecret.getBytes(StandardCharsets.UTF_8),
+                    AES_ALGORITHM
+            );
+
+            Cipher cipher = Cipher.getInstance(AES_TRANSFORMATION);
+            GCMParameterSpec gcmParameterSpec = new GCMParameterSpec(GCM_TAG_LENGTH, iv);
+
+            cipher.init(Cipher.DECRYPT_MODE, secretKeySpec, gcmParameterSpec);
+
+            byte[] decryptedBytes = cipher.doFinal(encryptedBytes);
+
+            return new String(decryptedBytes, StandardCharsets.UTF_8);
+
+        } catch (Exception ex) {
+            throw new RuntimeException("Error occurred while decrypting data", ex);
+        }
+    }
+    public String encryptWithKey(
+            String plainText,
+            String secretKey) {
+
+        try {
+            byte[] decodedSecretKey =
+                    Base64.getDecoder().decode(secretKey);
+
+            if (decodedSecretKey.length != 32) {
+                throw new IllegalArgumentException(
+                        "Invalid AES key length. Expected 32 bytes, got "
+                                + decodedSecretKey.length
+                );
+            }
+
+            byte[] iv = new byte[IV_LENGTH];
+            secureRandom.nextBytes(iv);
+
+            SecretKeySpec secretKeySpec =
+                    new SecretKeySpec(
+                            decodedSecretKey,
+                            AES_ALGORITHM
+                    );
+
+            Cipher cipher =
+                    Cipher.getInstance(AES_TRANSFORMATION);
+
+            GCMParameterSpec gcmParameterSpec =
+                    new GCMParameterSpec(
+                            GCM_TAG_LENGTH,
+                            iv
+                    );
+
+            cipher.init(
+                    Cipher.ENCRYPT_MODE,
+                    secretKeySpec,
+                    gcmParameterSpec
+            );
+
+            byte[] encryptedBytes =
+                    cipher.doFinal(
+                            plainText.getBytes(StandardCharsets.UTF_8)
+                    );
+
+            byte[] encryptedDataWithIv =
+                    new byte[IV_LENGTH + encryptedBytes.length];
+
+            System.arraycopy(
+                    iv,
+                    0,
+                    encryptedDataWithIv,
+                    0,
+                    IV_LENGTH
+            );
+
+            System.arraycopy(
+                    encryptedBytes,
+                    0,
+                    encryptedDataWithIv,
+                    IV_LENGTH,
+                    encryptedBytes.length
+            );
+
+            return Base64.getEncoder()
+                    .encodeToString(encryptedDataWithIv);
+
+        } catch (Exception ex) {
+            throw new RuntimeException(
+                    "Error occurred while encrypting data using supplied key",
+                    ex
+            );
+        }
+    }
+    
+    public String decryptWithKey(String encryptedText, String secretKey) {
+        try {
+            if (encryptedText == null || encryptedText.isBlank()) {
+                throw new IllegalArgumentException(
+                        "Encrypted text must not be null or blank"
+                );
+            }
+
+            if (secretKey == null || secretKey.isBlank()) {
+                throw new IllegalArgumentException(
+                        "Secret key must not be null or blank"
+                );
+            }
+
+            byte[] combinedData = Base64.getDecoder().decode(encryptedText);
+
+            if (combinedData.length <= IV_LENGTH) {
+                throw new IllegalArgumentException(
+                        "Invalid encrypted payload: IV or ciphertext is missing"
+                );
+            }
+
+            byte[] iv = Arrays.copyOfRange(
+                    combinedData,
+                    0,
+                    IV_LENGTH
+            );
+
+            byte[] cipherText = Arrays.copyOfRange(
+                    combinedData,
+                    IV_LENGTH,
+                    combinedData.length
+            );
+
+            byte[] decodedSecretKey =
+                    Base64.getDecoder().decode(secretKey);
+
+            if (decodedSecretKey.length != 32) {
+                throw new IllegalArgumentException(
+                        "Invalid AES key length. Expected a 32-byte AES-256 key"
+                );
+            }
+
+            SecretKeySpec secretKeySpec =
+                    new SecretKeySpec(decodedSecretKey, AES_ALGORITHM);
+
+            GCMParameterSpec gcmParameterSpec =
+                    new GCMParameterSpec(GCM_TAG_LENGTH, iv);
+
+            Cipher cipher = Cipher.getInstance(AES_TRANSFORMATION);
+
+            cipher.init(
+                    Cipher.DECRYPT_MODE,
+                    secretKeySpec,
+                    gcmParameterSpec
+            );
+
+            byte[] decryptedBytes = cipher.doFinal(cipherText);
+
+            return new String(decryptedBytes, StandardCharsets.UTF_8);
+
+        } catch (IllegalArgumentException ex) {
+            throw ex;
+        } catch (Exception ex) {
+            throw new IllegalStateException(
+                    "Unable to decrypt data using the supplied secret key",
+                    ex
+            );
+        }
+    }
+    
+}
+
+
+
+----- FILE: src/main/java/com/dgca/bcas/security/DigitalSignatureService.java [MODIFIED] -----
+
+package com.dgca.bcas.security;
+
+import java.nio.charset.StandardCharsets;
+import java.security.PrivateKey;
+import java.security.Signature;
+import java.util.Base64;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Service;
+
+@Service
+public class DigitalSignatureService
+{
+    private static final Logger logger = LoggerFactory.getLogger(DigitalSignatureService.class);
+
+    @Value("${signature.algorithm:SHA256withRSA}")
+    private String signingAlgorithm;
+
+    public String sign(String payload, PrivateKey privateKey) {
+        try {
+            Signature signature = Signature.getInstance(signingAlgorithm);
+            signature.initSign(privateKey);
+            signature.update(payload.getBytes(StandardCharsets.UTF_8));
+
+            String signedValue = Base64.getEncoder().encodeToString(signature.sign());
+            logger.info("[DigitalSignatureService] Signed outbound request. payloadBytes={}",
+                    payload.getBytes(StandardCharsets.UTF_8).length);
+
+            return signedValue;
+
+        } catch (Exception ex) {
+            throw new IllegalStateException("Failed to sign payload", ex);
+        }
+    }
+}
+
+
+----- FILE: src/main/java/com/dgca/bcas/security/KeyManagementService.java [MODIFIED] -----
+
+package com.dgca.bcas.security;
+
+import java.security.KeyFactory;
+import java.security.PrivateKey;
+import java.security.PublicKey;
+import java.security.spec.PKCS8EncodedKeySpec;
+import java.security.spec.X509EncodedKeySpec;
+import java.util.Base64;
+import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
+
+import org.springframework.stereotype.Service;
+
+import com.dgca.bcas.constants.ErrorCodes;
+import com.dgca.bcas.entity.master.KeyManagement;
+import com.dgca.bcas.enums.KeySource;
+import com.dgca.bcas.enums.KeyType;
+import com.dgca.bcas.exception.ResourceNotFoundException;
+import com.dgca.bcas.repository.KeyManagementRepository;
+
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+
+@Slf4j
+@Service
+@RequiredArgsConstructor
+public class KeyManagementService {
+
+    private static final String NA_VENDOR_CODE = "NA";
+    private static final String KEY_ALGORITHM = "RSA";
+
+    private final KeyManagementRepository keyManagementRepository;
+    private final KeyCipherService keyCipherService;
+
+    // A given source+vendorCode+version's key never changes - cache forever, no eviction.
+    private final ConcurrentHashMap<String, PublicKey> publicKeyCache = new ConcurrentHashMap<>();
+
+    private volatile OwnKeyDetails ownKeyDetails;
+    private final ConcurrentHashMap<KeySource, OwnKeyDetails> destinationSigningKeyCache = new ConcurrentHashMap<>();
+
+    public PublicKey getVerificationPublicKey(KeySource source, String vendorCode, String keyVersion) {
+
+        String resolvedVendorCode = (source == KeySource.VENDOR) ? vendorCode : NA_VENDOR_CODE;
+        String cacheKey = source.name() + ":" + resolvedVendorCode + ":" + keyVersion;
+
+        PublicKey cached = publicKeyCache.get(cacheKey);
+        if (cached != null) {
+            return cached;
+        }
+
+        KeyManagement row = keyManagementRepository
+                .findBySourceAndVendorCodeAndKeyVersionAndKeyType(
+                        source, resolvedVendorCode, keyVersion, KeyType.PUBLIC)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        ErrorCodes.UNKNOWN_SIGNING_KEY_VERSION,
+                        "No PUBLIC key provisioned for source=" + source
+                                + ", vendorCode=" + resolvedVendorCode
+                                + ", keyVersion=" + keyVersion));
+
+        PublicKey publicKey = decodePublicKey(keyCipherService.decrypt(row.getKeyValue()));
+
+        log.info("Loaded verification PUBLIC key. source={}, vendorCode={}, keyVersion={}",
+                row.getSource(), row.getVendorCode(), row.getKeyVersion());
+
+        publicKeyCache.putIfAbsent(cacheKey, publicKey);
+        return publicKeyCache.get(cacheKey);
+    }
+
+    public OwnKeyDetails getOwnPrivateKey() {
+
+        OwnKeyDetails cached = ownKeyDetails;
+        if (cached != null) {
+            return cached;
+        }
+        return loadOwnPrivateKey();
+    }
+
+    private synchronized OwnKeyDetails loadOwnPrivateKey() {
+
+        if (ownKeyDetails != null) {
+            return ownKeyDetails;
+        }
+
+        KeyManagement row = keyManagementRepository
+                .findFirstBySourceAndVendorCodeAndKeyTypeOrderByKeyIdDesc(
+                        KeySource.LOCAL_SERVER, NA_VENDOR_CODE, KeyType.PRIVATE)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        ErrorCodes.RESOURCE_NOT_FOUND, "No LOCAL_SERVER PRIVATE key configured"));
+
+        PrivateKey privateKey = decodePrivateKey(keyCipherService.decrypt(row.getKeyValue()));
+
+        log.info("Loaded LOCAL_SERVER signing key. keyVersion={}", row.getKeyVersion());
+
+        ownKeyDetails = new OwnKeyDetails(privateKey, row.getKeyVersion());
+        return ownKeyDetails;
+    }
+    
+    public OwnKeyDetails getHighestSyncedPrivateKey(KeySource destination) {
+        OwnKeyDetails cached = destinationSigningKeyCache.get(destination);
+        if (cached != null) {
+            return cached;
+        }
+        return loadHighestSyncedPrivateKey(destination);
+    }
+
+    private synchronized OwnKeyDetails loadHighestSyncedPrivateKey(KeySource destination) {
+        OwnKeyDetails cached = destinationSigningKeyCache.get(destination);
+        if (cached != null) {
+            return cached;
+        }
+
+        KeyManagement row = keyManagementRepository
+                .findHighestSyncedPrivateKeyForDestination(
+                        KeySource.LOCAL_SERVER, NA_VENDOR_CODE, KeyType.PRIVATE, destination)
+                .orElseGet(() -> {
+                    log.warn("No LOCAL_SERVER PRIVATE key found explicitly synced to destination {}. Falling back to latest active key.", destination);
+                    return keyManagementRepository
+                        .findFirstBySourceAndVendorCodeAndKeyTypeOrderByKeyIdDesc(
+                                KeySource.LOCAL_SERVER, NA_VENDOR_CODE, KeyType.PRIVATE)
+                        .orElseThrow(() -> new ResourceNotFoundException(
+                                ErrorCodes.RESOURCE_NOT_FOUND, "No LOCAL_SERVER PRIVATE key configured"));
+                });
+
+        PrivateKey privateKey = decodePrivateKey(keyCipherService.decrypt(row.getKeyValue()));
+        log.info("Loaded LOCAL_SERVER signing key for destination {}. keyVersion={}", destination, row.getKeyVersion());
+
+        OwnKeyDetails details = new OwnKeyDetails(privateKey, row.getKeyVersion());
+        destinationSigningKeyCache.put(destination, details);
+        return details;
+    }
+
+    /*
+     * The PUBLIC half of the key we are currently signing with. A peer can only verify our
+     * signature once this exact version has reached it, so data schedulers must gate on it
+     * before signing - otherwise a rotation makes the peer reject everything we send until
+     * KeySyncScheduler catches up.
+     *
+     * Returns empty when the signing key pair is missing OR unusable (e.g. PRIVATE seeded
+     * without its PUBLIC, or stored in the wrong encoding), so callers defer instead of
+     * signing something the peer cannot verify.
+     *
+     * Deliberately swallows every failure: an unusable local key is an operator problem, and
+     * letting it propagate would make a data scheduler mark the business record FAILED for a
+     * fault that has nothing to do with the record.
+     */
+    public Optional<KeyManagement> findActiveSigningPublicKey() {
+        try {
+            return keyManagementRepository.findBySourceAndVendorCodeAndKeyVersionAndKeyType(
+                    KeySource.LOCAL_SERVER, NA_VENDOR_CODE, getOwnPrivateKey().keyVersion(),
+                    KeyType.PUBLIC);
+        } catch (Exception ex) {
+            log.error("LOCAL_SERVER signing key unusable - deferring all outbound sync: {}",
+                    ex.getMessage());
+            return Optional.empty();
+        }
+    }
+
+    // Called whenever a LOCAL_SERVER PRIVATE key is stored, so rotation needs no restart.
+    public void evictOwnPrivateKey() {
+        ownKeyDetails = null;
+        destinationSigningKeyCache.clear();
+        log.info("Cached LOCAL_SERVER signing key evicted");
+    }
+
+    public void evictHighestSyncedKeyCache(KeySource destination) {
+        if (destination != null) {
+            destinationSigningKeyCache.remove(destination);
+            log.info("Cached LOCAL_SERVER signing key for destination {} evicted", destination);
+        }
+    }
+
+    public boolean hasSyncedSigningKey(KeySource destination) {
+        return keyManagementRepository.findHighestSyncedPrivateKeyForDestination(
+                KeySource.LOCAL_SERVER, NA_VENDOR_CODE, KeyType.PRIVATE, destination).isPresent();
+    }
+
+    private PublicKey decodePublicKey(String base64Value) {
+        try {
+            X509EncodedKeySpec spec = new X509EncodedKeySpec(Base64.getDecoder().decode(base64Value));
+            return KeyFactory.getInstance(KEY_ALGORITHM).generatePublic(spec);
+        } catch (Exception ex) {
+            throw new IllegalStateException("Failed to decode public key", ex);
+        }
+    }
+
+    private PrivateKey decodePrivateKey(String base64Value) {
+        try {
+            PKCS8EncodedKeySpec spec = new PKCS8EncodedKeySpec(Base64.getDecoder().decode(base64Value));
+            return KeyFactory.getInstance(KEY_ALGORITHM).generatePrivate(spec);
+        } catch (Exception ex) {
+            throw new IllegalStateException("Failed to decode private key", ex);
+        }
+    }
+}
+
+
+----- FILE: src/main/java/com/dgca/bcas/security/SignatureVerificationFilter.java [MODIFIED] -----
+
+package com.dgca.bcas.security;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.security.PublicKey;
+import java.security.Signature;
+import java.util.Base64;
+import java.util.Locale;
+import java.util.Optional;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.annotation.Order;
+import org.springframework.stereotype.Component;
+import org.springframework.web.filter.OncePerRequestFilter;
+
+import com.dgca.bcas.enums.KeySource;
+import com.dgca.bcas.exception.ResourceNotFoundException;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.ObjectWriter;
+
+import jakarta.servlet.FilterChain;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+
+@Component
+@Order(1)
+public class SignatureVerificationFilter extends OncePerRequestFilter {
+
+    private static final Logger logger = LoggerFactory.getLogger(SignatureVerificationFilter.class);
+
+    /*
+     * Must match KeyManagementController's mapping exactly. getServletPath()
+     * excludes the
+     * /BCAS context path, so this is the bare mapping - a mismatch here silently
+     * disables
+     * signature verification on the endpoint.
+     */
+    private static final String KEY_STORAGE_PATH = "/setEncryptionKey";
+
+    private final KeyManagementService keyManagementService;
+    private final SyncEndpointSourceResolver sourceResolver;
+    private final ObjectMapper objectMapper;
+    private final ObjectWriter canonicalJsonWriter;
+
+    @Value("${signature.algorithm:SHA256withRSA}")
+    private String signingAlg;
+
+    public SignatureVerificationFilter(
+            KeyManagementService keyManagementService,
+            SyncEndpointSourceResolver sourceResolver,
+            ObjectMapper objectMapper,
+            @Qualifier("canonicalJsonWriter") ObjectWriter canonicalJsonWriter) {
+
+        this.keyManagementService = keyManagementService;
+        this.sourceResolver = sourceResolver;
+        this.objectMapper = objectMapper;
+        this.canonicalJsonWriter = canonicalJsonWriter;
+    }
+
+    @Override
+    protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
+            throws ServletException, IOException {
+
+        String servletPath = request.getServletPath();
+        Optional<KeySource> sourceOpt = sourceResolver.resolve(servletPath);
+        boolean keyStorageRequest = KEY_STORAGE_PATH.equals(servletPath);
+
+        if (sourceOpt.isEmpty() && !keyStorageRequest) {
+            logger.debug("Path is not protected by signature filter: {}", servletPath);
+            filterChain.doFilter(request, response);
+            return;
+        }
+
+        CachedBodyHttpServletRequest wrapped = new CachedBodyHttpServletRequest(request);
+
+        String keyVersion = wrapped.getHeader(SecurityConstants.HEADER_KEY_VERSION);
+        String signingAlgorithm = wrapped.getHeader(SecurityConstants.HEADER_SIGNING_ALGORITHM);
+        String signatureHeader = wrapped.getHeader(SecurityConstants.HEADER_SIGNATURE);
+        String vendorCode = wrapped.getHeader(SecurityConstants.HEADER_VENDOR_CODE);
+
+        KeySource source = sourceOpt.orElseGet(
+                () -> hasText(vendorCode) ? KeySource.VENDOR : KeySource.CENTRAL);
+
+        if (!hasText(signatureHeader)) {
+            logger.warn("Missing X-Signature header, path={}", servletPath);
+            response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Missing X-Signature header");
+            return;
+        }
+
+        if (!hasText(keyVersion)) {
+            logger.warn("Missing X-Key-Version header, path={}", servletPath);
+            response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Missing X-Key-Version header");
+            return;
+        }
+
+        if (source == KeySource.VENDOR && !hasText(vendorCode)) {
+            logger.warn("Missing X-Vendor-Code header for vendor endpoint, path={}", servletPath);
+            response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Missing X-Vendor-Code header");
+            return;
+        }
+
+        byte[] body = wrapped.getCachedBody();
+
+        logger.info("Verifying signature. path={}, source={}, vendorCode={}, keyVersion={}, bodyBytes={}",
+                servletPath, source, vendorCode, keyVersion, body.length);
+
+        try {
+            PublicKey publicKey = keyManagementService.getVerificationPublicKey(source, vendorCode, keyVersion);
+
+            if (!hasText(signingAlgorithm)) {
+                signingAlgorithm = signingAlg;
+            }
+
+            if (!signingAlg.equalsIgnoreCase(signingAlgorithm)) {
+                response.sendError(HttpServletResponse.SC_BAD_REQUEST, "Unsupported signing algorithm");
+                return;
+            }
+
+            Signature sig = Signature.getInstance(signingAlgorithm);
+            sig.initVerify(publicKey);
+            sig.update(resolveVerificationBytes(source, body));
+
+            if (!sig.verify(Base64.getDecoder().decode(signatureHeader))) {
+                logger.warn("Signature verification FAILED. source={}, vendorCode={}, keyVersion={}",
+                        source, vendorCode, keyVersion);
+                response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Invalid signature");
+                return;
+            }
+
+            logger.info("Signature verified. source={}, vendorCode={}", source, vendorCode);
+
+            String verifiedVendorCode = source == KeySource.VENDOR
+                    ? vendorCode.trim().toUpperCase(Locale.ROOT)
+                    : SecurityConstants.NA_VENDOR_CODE;
+
+            wrapped.setAttribute(SecurityConstants.VERIFIED_KEY_SOURCE, source);
+            wrapped.setAttribute(SecurityConstants.VERIFIED_VENDOR_CODE, verifiedVendorCode);
+
+        } catch (ResourceNotFoundException ex) {
+
+            logger.error("Signing key version not provisioned: {}", ex.getMessage());
+            response.sendError(HttpServletResponse.SC_UNAUTHORIZED,
+                    "Unknown signing key version - push it via setEncryptionKey and retry");
+            return;
+        } catch (Exception e) {
+            logger.error("Error verifying signature, path={}", servletPath, e);
+            response.sendError(HttpServletResponse.SC_INTERNAL_SERVER_ERROR, "Error verifying signature");
+            return;
+        }
+
+        filterChain.doFilter(wrapped, response);
+    }
+
+    private byte[] resolveVerificationBytes(KeySource source, byte[] rawBody) throws IOException {
+
+        return switch (source) {
+            // case VENDOR -> rawBody;
+            //
+            // case CENTRAL -> canonicalJsonWriter
+            // .writeValueAsString(objectMapper.readValue(rawBody, Object.class))
+            // .getBytes(StandardCharsets.UTF_8);
+
+            case VENDOR, CENTRAL -> {
+                if (rawBody == null || rawBody.length == 0) {
+                    yield new byte[0];
+                }
+                yield canonicalJsonWriter
+                        .writeValueAsString(objectMapper.readValue(rawBody, Object.class))
+                        .getBytes(StandardCharsets.UTF_8);
+            }
+
+            default -> throw new IllegalArgumentException("Unsupported signature source: " + source);
+        };
+    }
+
+    private boolean hasText(String value) {
+        return value != null && !value.isBlank();
+    }
+}
+
+
+----- FILE: src/main/java/com/dgca/bcas/security/SignedRestClient.java [MODIFIED] -----
+
+package com.dgca.bcas.security;
+
+import static com.dgca.bcas.constants.HttpHeaderConstants.AIRPORT_CODE;
+import static com.dgca.bcas.constants.HttpHeaderConstants.KEY_VERSION;
+import static com.dgca.bcas.constants.HttpHeaderConstants.SECRET_KEY_VERSION;
+import static com.dgca.bcas.constants.HttpHeaderConstants.SIGNATURE;
+import static com.dgca.bcas.constants.HttpHeaderConstants.SIGNING_ALGORITHM;
+import static com.dgca.bcas.constants.HttpHeaderConstants.TERMINAL_CODE;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.stereotype.Component;
+import org.springframework.util.StringUtils;
+import org.springframework.web.client.RestClientException;
+import org.springframework.web.client.RestTemplate;
+
+import com.dgca.bcas.config.CentralServerHeaderProperties;
+import com.dgca.bcas.enums.KeySource;
+import com.fasterxml.jackson.databind.ObjectWriter;
+import com.fasterxml.jackson.databind.ObjectMapper;
+
+@Component
+public class SignedRestClient {
+
+		private final RestTemplate restTemplate;
+		private final ObjectWriter canonicalJsonWriter;
+		private final ObjectMapper objectMapper;
+	    private final DigitalSignatureService signatureService;
+	    private final KeyManagementService keyManagementService;
+	    private final CentralServerHeaderProperties centralServerHeaderProperties;
+	    private static final Logger logger = LoggerFactory.getLogger(SignedRestClient.class);
+
+	    @Value("${signature.algorithm:SHA256withRSA}")
+	    private String signingAlgorithm;	 
+
+	    public SignedRestClient(
+	            RestTemplate restTemplate,
+	            @Qualifier("canonicalJsonWriter")
+	            ObjectWriter canonicalJsonWriter,
+	            ObjectMapper objectMapper,
+	            DigitalSignatureService signatureService,
+	            KeyManagementService keyManagementService,
+	            CentralServerHeaderProperties centralServerHeaderProperties) {
+
+	        this.restTemplate = restTemplate;
+	        this.canonicalJsonWriter = canonicalJsonWriter;
+	        this.objectMapper = objectMapper;
+	        this.signatureService = signatureService;
+	        this.keyManagementService = keyManagementService;
+	        this.centralServerHeaderProperties =
+	                centralServerHeaderProperties;
+	    }
+
+	    public <T> ResponseEntity<T> post(String url, Object payload, Class<T> responseType,
+	            KeySource destination,String secretKeyVersion) {
+
+	        if (destination == null || destination == KeySource.LOCAL_SERVER) {
+	            throw new IllegalArgumentException(
+	                    "destination must be CENTRAL or VENDOR, got: " + destination);
+	        }
+
+	        try {
+	        	Object genericPayload =objectMapper.readValue(objectMapper.writeValueAsBytes(payload),
+	        	                Object.class);
+
+	        	String canonicalJson =canonicalJsonWriter.writeValueAsString(genericPayload);
+//	            String json = objectMapper.writeValueAsString(payload);
+	        	OwnKeyDetails ownKeyDetails = keyManagementService.getHighestSyncedPrivateKey(destination);
+	        	String signature = signatureService.sign(canonicalJson, ownKeyDetails.privateKey());
+	        	String keyVersion = ownKeyDetails.keyVersion();
+
+//	            logger.info("Payload: {}", json);
+//	            logger.info("Generated Signature: {}", signature);
+
+	            HttpHeaders headers = new HttpHeaders();
+	            headers.setContentType(MediaType.APPLICATION_JSON);
+
+	            headers.add(SIGNATURE, signature);
+	            headers.add(KEY_VERSION, keyVersion);
+	            headers.add(SIGNING_ALGORITHM, signingAlgorithm);
+
+	            if (StringUtils.hasText(secretKeyVersion)) {
+	                headers.add(SECRET_KEY_VERSION, secretKeyVersion);
+	            } else {
+	                logger.warn("[SignedRestClient] No secretKeyVersion supplied for request to {}", url);
+	            }
+
+//	            if (StringUtils.hasText(iv)) {
+//	                headers.add(IV, iv);
+//	            } else {
+//	                logger.warn("[SignedRestClient] No IV supplied for request to {}", url);
+//	            }
+
+	            if (destination == KeySource.CENTRAL) {
+	                headers.add(TERMINAL_CODE, centralServerHeaderProperties.getTerminalCode());
+	                headers.add(AIRPORT_CODE, centralServerHeaderProperties.getAirportCode());
+	            }
+	            
+	            logger.info("POST {} destination={} keyVersion={} secretKeyVersion={} payloadBytes={}",
+	                    url, destination, keyVersion, secretKeyVersion, canonicalJson.length());
+
+	            HttpEntity<String> entity = new HttpEntity<>(canonicalJson, headers);
+
+	            return restTemplate.exchange(url, HttpMethod.POST, entity, responseType);
+
+	        } catch (RestClientException ex) {
+	            // Let the schedulers see 4xx/5xx/connect failures so they can tell transient from permanent.
+	            throw ex;
+	        } catch (Exception ex) {
+	            throw new IllegalStateException("Failed to build signed request for " + url, ex);
+	        }
+	    }
+	    
+//	    public static Object canonicalize(Object obj) {
+//			if (obj instanceof Map) {
+//				Map<String, Object> sorted = new TreeMap<>();
+//				((Map<?, ?>) obj).forEach((k, v) -> sorted.put(k.toString(), canonicalize(v)));
+//				return sorted;
+//			}
+//	 
+//			if (obj instanceof List) {
+//				List<Object> result = new ArrayList<>();
+//				for (Object item : (List<?>) obj) {
+//					result.add(canonicalize(item));
+//				}
+//				return result;
+//			}
+//	 
+//			return obj;
+//		}
+	}
+
+//	    public <T> ResponseEntity<T> post(String url, Object payload, Class<T> responseType) {
+//
+//	        try {
+//	            String json = objectMapper.writeValueAsString(payload);
+//	            String signature = signatureService.sign(json);
+//	            String keyVersion = keyManagementService.getOwnPrivateKey().keyVersion();
+//
+//	            logger.info("Payload: {}", json);
+//	            logger.info("Generated Signature: {}", signature);
+//
+//	            HttpHeaders headers = new HttpHeaders();
+//	            headers.setContentType(MediaType.APPLICATION_JSON);
+//	            headers.add("X-Signature", signature);
+//	            headers.add("X-Key-Version", keyVersion);
+//	            headers.add("X-Signing-Algorithm", signingAlgorithm);
+//
+//	            HttpEntity<String> entity = new HttpEntity<>(json, headers);
+//
+//	            return restTemplate.exchange(url, HttpMethod.POST, entity, responseType);
+//
+//	        } catch (Exception ex) {
+//	            throw new RuntimeException("Failed to send signed request", ex);
+//	        }
+//	    }
+
+//    private final RestTemplate restTemplate;
+//    private final ObjectMapper objectMapper;
+//    private final DigitalSignatureService signatureService;
+//    private static final Logger logger = LoggerFactory.getLogger(SignedRestClient.class);
+//
+//    @Value("${signature.key-id}")
+//    private String keyId;
+//
+//    @Value("${signature.key-version}")
+//    private String keyVersion;
+//
+//    @Value("${signature.algorithm}")
+//    private String algorithm;
+//
+//    public SignedRestClient(
+//            RestTemplate restTemplate,
+//            ObjectMapper objectMapper,
+//            DigitalSignatureService signatureService) {
+//
+//        this.restTemplate = restTemplate;
+//        this.objectMapper = objectMapper;
+//        this.signatureService = signatureService;
+//    }
+//
+//    public <T> ResponseEntity<T> post(
+//            String url,
+//            Object payload,
+//            Class<T> responseType) {
+//
+//        try {
+//
+//            String json =
+//                    objectMapper.writeValueAsString(payload);
+//
+//            String signature =
+//                    signatureService.sign(json);
+//
+//            logger.info("Payload: {}", json);
+//            logger.info("Generated Signature: {}", signature);
+//
+//            logger.info("[SignedRestClient] Signed the request and moving to set headers");
+//
+//            HttpHeaders headers =
+//                    new HttpHeaders();
+//
+//            headers.setContentType(
+//                    MediaType.APPLICATION_JSON);
+//
+//            headers.add("Signature", signature);
+//            headers.add("KeyId", keyId);
+//            headers.add("KeyVersion", keyVersion);
+//            headers.add("SigningAlgorithm", algorithm);
+//
+//            HttpEntity<String> entity =
+//                    new HttpEntity<>(json, headers);
+//            
+//            logger.info("[SignedRestClient] Sending the signed request along with headers");
+//
+//            return restTemplate.exchange(
+//                    url,
+//                    HttpMethod.POST,
+//                    entity,
+//                    responseType);
+//            
+//
+//        } catch (Exception ex) {
+//
+//            throw new RuntimeException(
+//                    "Failed to send signed request", ex);
+//        }
+//    }
+
+
+----- FILE: src/main/java/com/dgca/bcas/security/SyncEndpointSourceResolver.java [MODIFIED] -----
+
+package com.dgca.bcas.security;
+
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
+
+import org.springframework.context.event.ContextRefreshedEvent;
+import org.springframework.context.event.EventListener;
+import org.springframework.stereotype.Component;
+import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
+
+import com.dgca.bcas.enums.KeySource;
+
+import lombok.extern.slf4j.Slf4j;
+
+@Slf4j
+@Component
+public class SyncEndpointSourceResolver {
+
+    // Add new sync endpoints here as they're built.
+    // Anything NOT in this map is NOT signature-verified - fail-closed only applies to what's registered.
+    private static final Map<String, KeySource> ENDPOINT_SOURCE_MAP = Map.of(
+            "/setBulkAEPData",       KeySource.CENTRAL,
+            "/setDeviceDetails",     KeySource.CENTRAL,
+            "/syncDeviceAccessLogs", KeySource.VENDOR,
+            "/syncDeviceAlerts",     KeySource.VENDOR,
+            "/syncAirportData",		KeySource.CENTRAL,
+            "/syncDeviceHeartBeat",  KeySource.VENDOR,
+            "/setDeviceKeySyncStatus", KeySource.VENDOR,
+            "/updateAEPDeviceSyncStatus", KeySource.VENDOR
+
+    );
+
+    public Optional<KeySource> resolve(String servletPath) {
+        return Optional.ofNullable(ENDPOINT_SOURCE_MAP.get(servletPath));
+    }
+
+    @EventListener(ContextRefreshedEvent.class)
+    public void verifyRegisteredPathsAreMapped(ContextRefreshedEvent event) {
+
+        Set<String> mappedPaths = event.getApplicationContext()
+                .getBean("requestMappingHandlerMapping", RequestMappingHandlerMapping.class)
+                .getHandlerMethods().keySet().stream()
+                .filter(info -> info.getPathPatternsCondition() != null)
+                .flatMap(info -> info.getPathPatternsCondition().getPatternValues().stream())
+                .collect(Collectors.toSet());
+
+        ENDPOINT_SOURCE_MAP.keySet().stream()
+                .filter(path -> !mappedPaths.contains(path))
+                .forEach(path -> log.error("Signature-protected path {} has no controller mapping -"
+                        + " the filter guards nothing. Fix the path or remove it.", path));
+
+        log.info("Signature filter active on {} of {} registered sync paths",
+                ENDPOINT_SOURCE_MAP.keySet().stream().filter(mappedPaths::contains).count(),
+                ENDPOINT_SOURCE_MAP.size());
+    }
+}
+
+
+----- FILE: src/main/java/com/dgca/bcas/service/KeyManagementAdminService.java [MODIFIED] -----
+
+package com.dgca.bcas.service;
+
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.dgca.bcas.constants.ErrorCodes;
+import com.dgca.bcas.dto.request.KeyManagementRequestDTO;
+import com.dgca.bcas.entity.master.KeyManagement;
+import com.dgca.bcas.enums.KeySource;
+import com.dgca.bcas.enums.KeySyncChannel;
+import com.dgca.bcas.enums.KeyType;
+import com.dgca.bcas.exception.BadRequestException;
+import com.dgca.bcas.repository.KeyManagementRepository;
+import com.dgca.bcas.security.KeyCipherService;
+import com.dgca.bcas.security.KeyManagementService;
+
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+
+@Slf4j
+@Service
+@RequiredArgsConstructor
+public class KeyManagementAdminService {
+
+    private static final String NA_VENDOR_CODE = "NA";
+
+    private final KeyManagementRepository keyManagementRepository;
+    private final KeyCipherService keyCipherService;
+    private final KeySyncOutboxService keySyncOutboxService;
+    private final KeyManagementService keyManagementService;
+
+    @Transactional
+    public void saveKey(KeyManagementRequestDTO request) {
+        if (request.getSource() == KeySource.VENDOR
+                && (request.getVendorCode() == null || request.getVendorCode().isBlank())) {
+            throw new BadRequestException(ErrorCodes.BAD_REQUEST, "vendorCode is required when source is VENDOR");
+        }
+        String vendorCode = (request.getSource() == KeySource.VENDOR)
+                ? request.getVendorCode().trim().toUpperCase()
+                : NA_VENDOR_CODE;
+        String keyVersion = request.getKeyVersion().trim().toUpperCase();
+
+        keyManagementRepository.findBySourceAndVendorCodeAndKeyVersionAndKeyType(
+                        request.getSource(), vendorCode, keyVersion, request.getKeyType())
+                .ifPresent(existing -> {
+                    throw new BadRequestException(ErrorCodes.KEY_VERSION_CONFLICT,
+                            "Key already exists for this source, vendorCode, keyVersion and keyType");
+                });
+
+        KeyManagement keyManagement = keyManagementRepository.save(
+                KeyManagement.builder()
+                        .source(request.getSource())
+                        .vendorCode(vendorCode)
+                        .keyVersion(keyVersion)
+                        .algorithm(request.getAlgorithm())
+                        .keyValue(keyCipherService.encrypt(request.getKeyValue()))
+                        .keyType(request.getKeyType())
+                        .build());
+
+        keySyncOutboxService.createSyncRecords(keyManagement, KeySyncChannel.OFFLINE_SEED);
+
+        if (request.getSource() == KeySource.LOCAL_SERVER && request.getKeyType() == KeyType.PRIVATE) {
+            keyManagementService.evictOwnPrivateKey();
+        }
+
+        log.info("Stored key_management row: source={}, vendorCode={}, keyVersion={}, keyType={}",
+                request.getSource(), vendorCode, keyVersion, request.getKeyType());
+    }
+}
+
+
+----- FILE: src/main/java/com/dgca/bcas/service/KeyRotationStorageService.java [MODIFIED] -----
+
+package com.dgca.bcas.service;
+
+import java.util.Optional;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import com.dgca.bcas.constants.ErrorCodes;
+import com.dgca.bcas.dto.request.DecryptedKeyDetailsDTO;
+import com.dgca.bcas.entity.master.KeyManagement;
+import com.dgca.bcas.enums.KeySource;
+import com.dgca.bcas.enums.KeyType;
+import com.dgca.bcas.exception.BadRequestException;
+import com.dgca.bcas.repository.KeyManagementRepository;
+import com.dgca.bcas.security.KeyCipherService;
+import com.dgca.bcas.security.KeyManagementService;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+
+@Slf4j
+@Service
+@RequiredArgsConstructor
+public class KeyRotationStorageService {
+
+    private static final String NA_VENDOR_CODE = "NA";
+
+    private final KeyManagementRepository keyManagementRepository;
+    private final KeyCipherService keyCipherService;
+    private final KeySyncOutboxService keySyncOutboxService;
+    private final KeyManagementService keyManagementService;
+
+    @Transactional
+    public KeyManagement storeKey(
+            DecryptedKeyDetailsDTO keyDetails,
+            KeySource verifiedSource,
+            String verifiedVendorCode
+    ) {
+        String keyVersion = keyDetails.getKeyVersion().trim().toUpperCase();
+        String vendorCode = resolveVendorCode(verifiedSource, verifiedVendorCode);
+        KeyType keyType = keyDetails.getKeyType();
+        String encryptedKeyValue = keyCipherService.encrypt(keyDetails.getKey().trim());
+
+        Optional<KeyManagement> existing = keyManagementRepository
+                .findBySourceAndVendorCodeAndKeyVersionAndKeyType(
+                        verifiedSource, vendorCode, keyVersion, keyType);
+
+        if (existing.isPresent()) {
+            return handleExisting(existing.get(), encryptedKeyValue, keyVersion, keyType);
+        }
+
+        KeyManagement saved = keyManagementRepository.save(
+                KeyManagement.builder()
+                        .source(verifiedSource)
+                        .vendorCode(vendorCode)
+                        .keyVersion(keyVersion)
+                        .keyType(keyType)
+                        .algorithm(keyDetails.getEncryptionType().trim())
+                        .keyValue(encryptedKeyValue)
+                        .build());
+
+        keySyncOutboxService.createSyncRecords(saved);
+
+        if (verifiedSource == KeySource.LOCAL_SERVER && keyType == KeyType.PRIVATE) {
+            keyManagementService.evictOwnPrivateKey();
+        }
+
+        log.info("Stored rotated key: source={}, vendorCode={}, keyVersion={}, keyType={}",
+                saved.getSource(), saved.getVendorCode(), saved.getKeyVersion(), saved.getKeyType());
+
+        return saved;
+    }
+
+    private KeyManagement handleExisting(
+            KeyManagement existing, String encryptedKeyValue, String keyVersion, KeyType keyType) {
+
+        if (!sameMaterial(existing.getKeyValue(), encryptedKeyValue)) {
+            throw new BadRequestException(ErrorCodes.KEY_VERSION_CONFLICT,
+                    "keyVersion " + keyVersion + " already exists for keyType " + keyType
+                            + " with different key material");
+        }
+
+        log.info("Key already provisioned, treating as idempotent: source={}, vendorCode={},"
+                        + " keyVersion={}, keyType={}",
+                existing.getSource(), existing.getVendorCode(), keyVersion, keyType);
+
+        return existing;
+    }
+
+    // Ciphertext differs per call (random IV), so compare the decrypted material.
+    private boolean sameMaterial(String storedCipherText, String incomingCipherText) {
+        return keyCipherService.decrypt(storedCipherText)
+                .equals(keyCipherService.decrypt(incomingCipherText));
+    }
+
+    private String resolveVendorCode(
+            KeySource source,
+            String verifiedVendorCode
+    ) {
+        if (source != KeySource.VENDOR) {
+            return NA_VENDOR_CODE;
+        }
+        if (verifiedVendorCode == null || verifiedVendorCode.isBlank()) {
+            throw new IllegalArgumentException("Verified Vendor code is required");
+        }
+        return verifiedVendorCode.trim().toUpperCase();
+    }
+}
+
+
+----- FILE: src/main/java/com/dgca/bcas/service/KeySyncOutboxService.java [MODIFIED] -----
+
+package com.dgca.bcas.service;
+
+import java.time.LocalDateTime;
+
+import org.springframework.stereotype.Service;
+import com.dgca.bcas.entity.master.KeyManagement;
+import com.dgca.bcas.entity.sync.KeySyncOutbox;
+import com.dgca.bcas.enums.KeySource;
+import com.dgca.bcas.enums.KeySyncChannel;
+import com.dgca.bcas.enums.KeySyncStatus;
+import com.dgca.bcas.enums.KeyType;
+import com.dgca.bcas.repository.KeySyncOutboxRepository;
+import lombok.RequiredArgsConstructor;
+
+@Service
+@RequiredArgsConstructor
+public class KeySyncOutboxService {
+
+    private static final KeySource CENTRAL = KeySource.CENTRAL;
+    private static final KeySource DEFAULT_VENDOR = KeySource.VENDOR;
+
+    private final KeySyncOutboxRepository keySyncOutboxRepository;
+
+    public void createSyncRecords(KeyManagement key) {
+        createSyncRecords(key, KeySyncChannel.SCHEDULER);
+    }
+
+    public void createSyncRecords(KeyManagement key, KeySyncChannel channel) {
+
+        if (key.getKeyType() == KeyType.PRIVATE) {
+            return;
+        }
+
+        if (key.getSource() == KeySource.CENTRAL) {
+            createRecord(key, DEFAULT_VENDOR, channel);
+            return;
+        }
+
+        if (key.getSource() == KeySource.VENDOR) {
+            createRecord(key, CENTRAL, channel);
+            return;
+        }
+
+        if (key.getSource() == KeySource.LOCAL_SERVER) {
+            createRecord(key, CENTRAL, channel);
+            createRecord(key, DEFAULT_VENDOR, channel);
+        }
+    }
+
+    private void createRecord(KeyManagement key, KeySource destination, KeySyncChannel channel) {
+
+        boolean offlineSeeded = channel == KeySyncChannel.OFFLINE_SEED;
+
+        keySyncOutboxRepository.save(
+                KeySyncOutbox.builder()
+                        .key(key)
+                        .destination(destination)
+                        .syncChannel(channel)
+                        .syncStatus(offlineSeeded ? KeySyncStatus.SYNCED : KeySyncStatus.READY)
+                        .syncedAt(offlineSeeded ? LocalDateTime.now() : null)
+                        .build()
+        );
+    }
+}
+
+
+----- FILE: src/main/java/com/dgca/bcas/service/KeySyncPushService.java [NEW] -----
+
+package com.dgca.bcas.service;
+
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.dgca.bcas.constants.ErrorCodes;
+import com.dgca.bcas.dto.request.DecryptedKeyDetailsDTO;
+import com.dgca.bcas.dto.request.SetEncryptionKeyRequestDTO;
+import com.dgca.bcas.entity.master.KeyManagement;
+import com.dgca.bcas.entity.sync.KeySyncOutbox;
+import com.dgca.bcas.enums.KeySource;
+import com.dgca.bcas.enums.KeyType;
+import com.dgca.bcas.exception.KeyNotProvisionedException;
+import com.dgca.bcas.repository.KeyManagementRepository;
+import com.dgca.bcas.security.AesEncryptionService;
+import com.dgca.bcas.security.KeyCipherService;
+import com.fasterxml.jackson.databind.ObjectMapper;
+
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+
+@Slf4j
+@Service
+@RequiredArgsConstructor
+public class KeySyncPushService {
+
+    private static final String NA_VENDOR_CODE = "NA";
+    private static final String REQUEST_ID_PREFIX = "KEYSYNC-";
+
+    private final KeyManagementRepository keyManagementRepository;
+    private final KeyCipherService keyCipherService;
+    private final AesEncryptionService aesEncryptionService;
+    private final ObjectMapper objectMapper;
+
+    @Value("${central.server.set-encryption-key.url}")
+    private String centralSetEncryptionKeyApi;
+
+    @Value("${device.set-encryption-key.url}")
+    private String deviceSetEncryptionKeyApi;
+
+    public String resolveUrl(KeySource destination) {
+        return destination == KeySource.CENTRAL
+                ? centralSetEncryptionKeyApi
+                : deviceSetEncryptionKeyApi;
+    }
+
+    @Transactional(readOnly = true)
+    public KeyManagement resolveTransportSecret(KeySource destination, String vendorCode) {
+
+        String resolvedVendorCode = destination == KeySource.VENDOR ? vendorCode : NA_VENDOR_CODE;
+
+        return keyManagementRepository
+                .findFirstBySourceAndVendorCodeAndKeyTypeOrderByKeyIdDesc(
+                        destination, resolvedVendorCode, KeyType.SECRET)
+                .orElseThrow(() -> new KeyNotProvisionedException(
+                        ErrorCodes.UNKNOWN_SECRET_KEY_VERSION,
+                        "No transport SECRET key for destination=" + destination
+                                + ", vendorCode=" + resolvedVendorCode
+                                + "; seed one via /addKey before key sync can run"));
+    }
+
+    public SetEncryptionKeyRequestDTO buildRequest(KeySyncOutbox outbox, KeyManagement transportSecret) {
+
+        KeyManagement key = outbox.getKey();
+
+        DecryptedKeyDetailsDTO keyDetails = DecryptedKeyDetailsDTO.builder()
+                .keyVersion(key.getKeyVersion())
+                .keyType(key.getKeyType())
+                .encryptionType(key.getAlgorithm())
+                .key(keyCipherService.decrypt(key.getKeyValue()))
+                .build();
+
+        try {
+            String encrypted = aesEncryptionService.encryptWithKey(
+                    objectMapper.writeValueAsString(keyDetails),
+                    keyCipherService.decrypt(transportSecret.getKeyValue()));
+
+            return SetEncryptionKeyRequestDTO.builder()
+                    .requestId(REQUEST_ID_PREFIX + outbox.getSyncId())
+                    .keyDetails(encrypted)
+                    .build();
+
+        } catch (Exception ex) {
+            // Never let key material reach the message or the logs.
+            throw new IllegalStateException(
+                    "Failed to build setEncryptionKey envelope for syncId=" + outbox.getSyncId(), ex);
+        }
+    }
+}
+
+
+----- FILE: src/main/java/com/dgca/bcas/service/KeySyncStateService.java [MODIFIED] -----
+
+package com.dgca.bcas.service;
+
+import java.time.LocalDateTime;
+import java.util.List;
+
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.dgca.bcas.entity.master.KeyManagement;
+import com.dgca.bcas.entity.sync.KeySyncOutbox;
+import com.dgca.bcas.enums.KeySource;
+import com.dgca.bcas.enums.KeySyncStatus;
+import com.dgca.bcas.enums.KeyType;
+import com.dgca.bcas.repository.KeySyncOutboxRepository;
+import com.dgca.bcas.security.KeyManagementService;
+import org.springframework.context.annotation.Lazy;
+import org.springframework.beans.factory.annotation.Autowired;
+
+import lombok.RequiredArgsConstructor;
+
+@Service
+@RequiredArgsConstructor
+public class KeySyncStateService {
+
+    private static final int MAX_ERROR_LENGTH = 1000;
+    private static final long BACKOFF_BASE_SECONDS = 60L;
+
+    private final KeySyncOutboxRepository repository;
+
+    private final KeyManagementService keyManagementService;
+
+    @Value("${key.destination.validation.enabled:false}")
+    private boolean destinationValidationEnabled;
+
+    public boolean isDestinationValidationEnabled() {
+        return destinationValidationEnabled;
+    }
+
+    @Value("${key.sync.max-retry:5}")
+    private int maxRetryCount;
+
+    @Transactional(readOnly = true)
+    public List<KeySyncOutbox> fetchDue(int batchSize) {
+        return repository.findDueForSync(
+                KeySyncStatus.READY,
+                KeySyncStatus.RETRY,
+                LocalDateTime.now(),
+                PageRequest.of(0, batchSize)
+        );
+    }
+
+    @Transactional(
+            propagation = Propagation.REQUIRES_NEW
+    )
+    public boolean markProcessing(Long syncId) {
+        int updated = repository.claimForProcessing(
+                syncId,
+                KeySyncStatus.PROCESSING,
+                List.of(
+                        KeySyncStatus.READY,
+                        KeySyncStatus.RETRY
+                )
+        );
+
+        return updated == 1;
+    }
+
+    @Transactional(
+            propagation = Propagation.REQUIRES_NEW
+    )
+    public void markSynced(Long syncId) {
+        KeySyncOutbox row = findById(syncId);
+
+        row.setSyncStatus(KeySyncStatus.SYNCED);
+        row.setSyncedAt(LocalDateTime.now());
+        row.setNextRetryAt(null);
+        row.setErrorMessage(null);
+
+        repository.save(row);
+        
+        if (row.getKey().getSource() == KeySource.LOCAL_SERVER && row.getKey().getKeyType() == KeyType.PUBLIC) {
+            keyManagementService.evictHighestSyncedKeyCache(row.getDestination());
+        }
+    }
+
+    @Transactional(
+            propagation = Propagation.REQUIRES_NEW
+    )
+    public void markForRetry(
+            Long syncId,
+            String errorMessage
+    ) {
+        KeySyncOutbox row = findById(syncId);
+        int attempts = row.getRetryCount() == null ? 0 : row.getRetryCount() + 1;
+
+        row.setRetryCount(attempts);
+        row.setErrorMessage(sanitize(errorMessage));
+
+        if (attempts >= maxRetryCount) {
+            row.setSyncStatus(KeySyncStatus.FAILED);
+            row.setNextRetryAt(null);
+        } else {
+            row.setSyncStatus(KeySyncStatus.RETRY);
+            row.setNextRetryAt(
+                    LocalDateTime.now().plusSeconds(BACKOFF_BASE_SECONDS * (1L << (attempts - 1)))
+            );
+        }
+
+        repository.save(row);
+    }
+
+    @Transactional(
+            propagation = Propagation.REQUIRES_NEW
+    )
+    public void markFailed(
+            Long syncId,
+            String errorMessage
+    ) {
+        KeySyncOutbox row = findById(syncId);
+
+        row.setSyncStatus(KeySyncStatus.FAILED);
+        row.setNextRetryAt(null);
+        row.setErrorMessage(
+                sanitize(errorMessage)
+        );
+
+        repository.save(row);
+    }
+
+    @Transactional(readOnly = true)
+    public boolean isKeyPresentInDestination(
+            KeyManagement encryptionKey,
+            KeySource destination
+    ) {
+        if (!destinationValidationEnabled) {
+            return true;
+        }
+
+        if (encryptionKey == null) {
+            return false;
+        }
+
+        if (destination == null
+                || destination == KeySource.LOCAL_SERVER) {
+            return false;
+        }
+
+        if (encryptionKey.getSource() == destination) {
+            return true;
+        }
+
+        return repository
+                .existsByKeyKeyIdAndDestinationAndSyncStatus(
+                        encryptionKey.getKeyId(),
+                        destination,
+                        KeySyncStatus.SYNCED
+                );
+    }
+
+    private KeySyncOutbox findById(Long syncId) {
+        return repository.findById(syncId)
+                .orElseThrow(
+                        () -> new IllegalArgumentException(
+                                "Key-sync outbox record not found: "
+                                        + syncId
+                        )
+                );
+    }
+
+    private String sanitize(String message) {
+        String value =
+                message == null || message.isBlank()
+                        ? "Key synchronization failed"
+                        : message.trim();
+
+        return value.length() <= MAX_ERROR_LENGTH
+                ? value
+                : value.substring(
+                        0,
+                        MAX_ERROR_LENGTH
+                );
+    }
+}
+
+
+----- FILE: src/main/java/com/dgca/bcas/service/PayloadEncryptionKeyResolver.java [MODIFIED] -----
+
+package com.dgca.bcas.service;
+
+import com.dgca.bcas.constants.ErrorCodes;
+import com.dgca.bcas.entity.master.KeyManagement;
+import com.dgca.bcas.enums.KeySource;
+import com.dgca.bcas.enums.KeyType;
+import com.dgca.bcas.exception.KeyNotProvisionedException;
+import com.dgca.bcas.repository.KeyManagementRepository;
+import com.dgca.bcas.security.SecurityConstants;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+@RequiredArgsConstructor
+public class PayloadEncryptionKeyResolver {
+
+    private final KeyManagementRepository keyManagementRepository;
+
+    @Transactional(readOnly = true)
+    public KeyManagement resolve(
+            KeySource source,
+            String verifiedVendorCode,
+            String secretKeyVersion
+    ) {
+        validateSource(source);
+        validateSecretKeyVersion(secretKeyVersion);
+
+        String vendorCode = resolveVendorCode(
+                source,
+                verifiedVendorCode
+        );
+
+        return keyManagementRepository
+                .findBySourceAndVendorCodeAndKeyVersionAndKeyType(
+                        source,
+                        vendorCode,
+                        secretKeyVersion,
+                        KeyType.SECRET
+                )
+                
+                .orElseThrow(() -> new KeyNotProvisionedException(
+                        ErrorCodes.UNKNOWN_SECRET_KEY_VERSION,
+                        "Secret key version " + secretKeyVersion + " is not provisioned for source="
+                                + source + ", vendorCode=" + vendorCode
+                                + "; push it via setEncryptionKey and resend"
+                ));
+    }
+
+    private String resolveVendorCode(
+            KeySource source,
+            String verifiedVendorCode
+    ) {
+        if (source == KeySource.CENTRAL) {
+            return SecurityConstants.NA_VENDOR_CODE;
+        }
+
+        if (source == KeySource.VENDOR) {
+            if (verifiedVendorCode == null
+                    || verifiedVendorCode.isBlank()) {
+                throw new IllegalArgumentException(
+                        "Verified vendor code is required "
+                                + "for a vendor request"
+                );
+            }
+
+            return verifiedVendorCode.trim();
+        }
+
+        throw new IllegalArgumentException(
+                "Payload encryption key cannot be resolved "
+                        + "for source " + source
+        );
+    }
+
+    private void validateSource(KeySource source) {
+        if (source == null) {
+            throw new IllegalArgumentException(
+                    "Verified key source is required"
+            );
+        }
+    }
+
+    private void validateSecretKeyVersion(
+            String secretKeyVersion
+    ) {
+        if (secretKeyVersion == null
+                || secretKeyVersion.isBlank()) {
+            throw new IllegalArgumentException(
+                    "X-Secret-Key-Version header is required"
+            );
+        }
+
+        if (!secretKeyVersion.matches(
+                "[A-Za-z0-9._-]{1,100}"
+        )) {
+            throw new IllegalArgumentException(
+                    "X-Secret-Key-Version header is invalid"
+            );
+        }
+    }
+}
+
+----- FILE: src/main/java/com/dgca/bcas/service/SetEncryptionKeyService.java [MODIFIED] -----
+
+package com.dgca.bcas.service;
+
+
+import org.springframework.stereotype.Service;
+import com.dgca.bcas.constants.ErrorCodes;
+import com.dgca.bcas.dto.request.DecryptedKeyDetailsDTO;
+import com.dgca.bcas.dto.request.SetEncryptionKeyRequestDTO;
+import com.dgca.bcas.dto.response.SetEncryptionKeyResponseDTO;
+import com.dgca.bcas.enums.KeySource;
+import com.dgca.bcas.exception.BadRequestException;
+import com.dgca.bcas.exception.KeyNotProvisionedException;
+import com.dgca.bcas.exception.ResourceNotFoundException;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import jakarta.validation.ConstraintViolation;
+import jakarta.validation.Validator;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+
+@Slf4j
+@Service
+@RequiredArgsConstructor
+public class SetEncryptionKeyService {
+
+	private final KeyDetailsDecryptionService keyDetailsDecryptionService;
+	private final KeyRotationStorageService keyRotationStorageService;
+	private final ObjectMapper objectMapper;
+	private final Validator validator;
+
+    public SetEncryptionKeyResponseDTO process(SetEncryptionKeyRequestDTO request,String secretKeyVersion,KeySource verifiedSource,String verifiedVendorCode) {
+
+        String decryptedJson = decryptKeyDetails(request, secretKeyVersion, verifiedSource, verifiedVendorCode);
+
+        DecryptedKeyDetailsDTO keyDetails = readKeyDetails(decryptedJson);
+
+        String validationMessage = validator.validate(keyDetails)
+                .stream()
+                .map(ConstraintViolation::getMessage)
+                .findFirst()
+                .orElse(null);
+
+        if (validationMessage != null) {
+            throw new BadRequestException(ErrorCodes.REQUEST_VALIDATION_ERROR, validationMessage);
+        }
+
+        keyRotationStorageService.storeKey(keyDetails, verifiedSource, verifiedVendorCode);
+
+        return SetEncryptionKeyResponseDTO.builder()
+                .requestId(request.getRequestId())
+                .status("SUCCESS")
+                .errorCode(ErrorCodes.REST_API_SUCCESS)
+                .errorMessage("")
+                .build();
+    }
+
+    private String decryptKeyDetails(SetEncryptionKeyRequestDTO request, String secretKeyVersion,
+            KeySource verifiedSource, String verifiedVendorCode) {
+        try {
+            return keyDetailsDecryptionService.decryptKeyDetails(
+                    request.getKeyDetails(), secretKeyVersion, verifiedSource, verifiedVendorCode);
+
+        } catch (ResourceNotFoundException ex) {
+            throw new KeyNotProvisionedException(ErrorCodes.UNKNOWN_SECRET_KEY_VERSION,
+                    "Transport secret key version " + secretKeyVersion + " is not provisioned for "
+                            + verifiedSource + "; push it via setEncryptionKey and retry");
+
+        } catch (Exception ex) {
+            log.error("Unable to decrypt keyDetails. requestId={}, source={}, secretKeyVersion={}",
+                    request.getRequestId(), verifiedSource, secretKeyVersion, ex);
+            throw new BadRequestException(ErrorCodes.KEY_DECRYPTION_FAILED,
+                    "keyDetails could not be decrypted with secret key version " + secretKeyVersion);
+        }
+    }
+
+    private DecryptedKeyDetailsDTO readKeyDetails(String decryptedJson) {
+        try {
+            return objectMapper.readValue(decryptedJson, DecryptedKeyDetailsDTO.class);
+        } catch (Exception ex) {
+            throw new BadRequestException(ErrorCodes.MALFORMED_REQUEST,
+                    "Decrypted keyDetails is not a valid key envelope");
+        }
+    }
+}
+
+
+----- FILE: src/main/java/com/dgca/bcas/service/SyncPreConditionService.java [MODIFIED] -----
+
+package com.dgca.bcas.service;
+
+
+
+import com.dgca.bcas.entity.master.KeyManagement;
+import com.dgca.bcas.enums.KeySource;
+import com.dgca.bcas.security.KeyManagementService;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Service;
+
+@Slf4j
+@Service
+@RequiredArgsConstructor
+public class SyncPreConditionService {
+
+    private final KeySyncStateService keySyncStateService;
+    private final KeyManagementService keyManagementService;
+
+    /**
+     * Checks that BOTH keys this record depends on have reached the target destination:
+     *
+     * 1. the SECRET key the payload was encrypted with - the destination cannot decrypt without it
+     * 2. our own active signing PUBLIC key - the destination cannot verify our signature without it
+     *
+     * Check 2 matters because a local key rotation activates the new PRIVATE key immediately,
+     * while its PUBLIC half only reaches the peer via KeySyncScheduler. Signing in that window
+     * gets every request rejected with 401, which the schedulers classify as a permanent failure.
+     *
+     * Call this BEFORE sending any inbox record outbound.
+     *
+     * @param encryptionKey  the key from inbox.getPayload().getEncryptionKey()
+     * @param destination    where the record is headed (CENTRAL or VENDOR)
+     * @param syncId         for logging
+     * @param schedulerName  for logging
+     * @return true  → safe to send (both keys are at destination)
+     *         false → defer this record (retried on the next tick, nothing marked FAILED)
+     */
+    public boolean isDestinationReadyForKey(
+            KeyManagement encryptionKey,
+            KeySource destination,
+            Long syncId,
+            String schedulerName
+    ) {
+        if (encryptionKey == null) {
+            log.warn("[{}] SyncId={} — encryption key is null, deferring",
+                    schedulerName, syncId);
+            return false;
+        }
+
+        if (!keySyncStateService.isKeyPresentInDestination(
+                encryptionKey, destination)) {
+            log.info("[{}] Deferring SyncId={} — key version={} "
+                            + "not yet synced to {}",
+                    schedulerName,
+                    syncId,
+                    encryptionKey.getKeyVersion(),
+                    destination);
+            return false;
+        }
+
+        /*
+         * Check if ANY valid signing key has been synced to the destination.
+         * SignedRestClient will automatically fall back to the highest synced private key.
+         */
+        if (!keySyncStateService.isDestinationValidationEnabled()) {
+             // If validation is disabled, let SignedRestClient fall back to the latest active key
+        } else if (!keyManagementService.hasSyncedSigningKey(destination)) {
+            log.info("[{}] Deferring SyncId={} — NO local signing public key "
+                            + "has ever been explicitly synced to {}",
+                    schedulerName,
+                    syncId,
+                    destination);
+            return false;
+        }
+
+        return true;
+    }
+}
+
+

@@ -1,0 +1,228 @@
+//package com.dgca.bcas.security;
+//
+//import java.io.IOException;
+//import java.nio.charset.StandardCharsets;
+//import java.nio.file.Files;
+//import java.nio.file.Path;
+//import java.security.KeyFactory;
+//import java.security.MessageDigest;
+//import java.security.PrivateKey;
+//import java.security.PublicKey;
+//import java.security.Signature;
+//import java.security.spec.InvalidKeySpecException;
+//import java.security.spec.PKCS8EncodedKeySpec;
+//import java.security.spec.X509EncodedKeySpec;
+//import java.util.Base64;
+//import java.util.HexFormat;
+//
+///**
+// * Standalone offline utility (NOT wired into Spring) used to rule out
+// * "JSON byte structure" as the cause of a signature verification failure
+// * with an external party (e.g. a vendor).
+// *
+// * What it does:
+// *   1. Reads a JSON payload as RAW BYTES from a local file - never as a
+// *      String that gets re-encoded, so nothing gets silently normalized
+// *      (line endings, trimming, BOM, etc.) between disk and signing.
+// *   2. Signs those exact bytes with a hardcoded private key.
+// *   3. Verifies the signature it just produced with a hardcoded public key.
+// *   4. Prints byte-length, a hex dump of the first/last bytes, BOM/CRLF
+// *      checks, and a SHA-256 hash of the payload - so you can hand that
+// *      hash to the vendor and ask them to compute the same hash on the
+// *      exact file they're verifying against. If the hashes differ, the
+// *      payload was altered somewhere in transit and that alone explains
+// *      the verification failure - no need to look at keys/algorithms at all.
+// *
+// * Usage:
+// *   1. Update PAYLOAD_FILE_PATH, PRIVATE_KEY_BASE64, PUBLIC_KEY_BASE64 below.
+// *   2. Put the exact JSON you want to test in that file (no extra trailing
+// *      newline added by your editor unless that's genuinely what you send).
+// *   3. Run main().
+// */
+//public class OfflineJsonSigner {
+//
+//    private static final String SIGNING_ALGORITHM = "SHA256withRSA";
+//
+//    // ---- 1. CONFIG: update these three before running ----------------------
+//
+//    /** Path to the file containing the exact JSON payload you're signing. */
+//    private static final String PAYLOAD_FILE_PATH ="C:\\Users\\2803298\\Documents\\BCAS Project\\Delhi POC\\two-encrypted.txt";
+//  
+////    private static final String payload = "";
+//    /** Path to a file containing the Base64 PKCS#8 private key (PEM headers/line breaks OK - they get stripped). */
+//    private static final String PRIVATE_KEY_FILE_PATH =
+//            "C:\\Users\\2803298\\Documents\\BCASKeys\\private_key.txt";
+//
+//    /** Path to a file containing the Base64 X.509 public key (PEM headers/line breaks OK - they get stripped). */
+//    private static final String PUBLIC_KEY_FILE_PATH ="C:\\Users\\2803298\\Documents\\BCASKeys\\public_key.txt";
+//    
+//    // -------------------------------------------------------------------------
+//
+//    public static void main(String[] args) throws Exception {
+//
+//        byte[] payloadBytes = readPayloadBytes(Path.of(PAYLOAD_FILE_PATH));
+////    	 byte[] payloadBytes = payload.getBytes(StandardCharsets.UTF_8);
+//
+//        printPayloadDiagnostics(payloadBytes);
+//
+//        PrivateKey privateKey = loadPrivateKey(readKeyFile(Path.of(PRIVATE_KEY_FILE_PATH)));
+//        PublicKey publicKey = loadPublicKey(readKeyFile(Path.of(PUBLIC_KEY_FILE_PATH)));
+//
+//        String signatureBase64 = sign(payloadBytes, privateKey);
+//
+//        System.out.println("========== SIGNATURE (Base64) ==========");
+//        System.out.println(signatureBase64);
+//        System.out.println();
+//
+////        String signatureBase64 = 
+////        		"fngQ9xNZff0xpTMEqjtyhiZlELbpEYMOcfjeiQOF1q5vW6HwBLHHLg6A45TQEClL36t4Y0zYqoEHzYutac3e5BBq2Cw9T2CfxhWAWerKck2jftIDcOsFLBuIGeuqrijA/qAI6bI55V0bak6rSxDOz6qC8XQqyl+DszuoHrqZMHcWKt5dCFO8bqcACwojndTFRq9Vf+Y6UQ5dz2+Fc6Rs0XvdN7swL1Q+GW0wGIkACzAhRn/DPCVZXov/8c0291+tSfL4EsaoEa8sd6Fo0xGbXql5xgIPEgKaBQPyZI/rZuf6K9wLEIQrw4VNONH3ByVrQ9ewXppGK2g/mEZdPuuFgA==";
+//          boolean verified = verify(payloadBytes, signatureBase64, publicKey);
+//
+//        System.out.println("========== VERIFICATION (same file, same run) ==========");
+//        System.out.println("Verified: " + verified);
+//
+//        if (!verified) {
+//            // This should never happen when signing and verifying the same
+//            // bytes with a matching key pair in the same run - if it does,
+//            // the private/public key pair itself doesn't match.
+//            System.out.println("This failing means the key pair itself is mismatched "
+//                    + "(private key and public key don't correspond) - "
+//                    + "double-check PRIVATE_KEY_BASE64 / PUBLIC_KEY_BASE64.");
+//        } else {
+//            System.out.println();
+//            System.out.println("Give the vendor the SHA-256 hash printed above and ask them "
+//                    + "to hash the exact file/bytes they're verifying against. "
+//                    + "If the hashes don't match, the payload was altered in transit - "
+//                    + "that alone explains their verification failure.");
+//        }
+//    }
+//
+//    // ---- Payload reading & diagnostics --------------------------------------
+//
+//    /**
+//     * Reads the payload as raw bytes - not as a String followed by
+//     * re-encoding - so nothing gets normalized between what's on disk
+//     * and what gets signed.
+//     */
+//    private static byte[] readPayloadBytes(Path path) throws IOException {
+//        if (!Files.exists(path)) {
+//            throw new IllegalStateException("Payload file not found: " + path.toAbsolutePath());
+//        }
+//        return Files.readAllBytes(path);
+//    }
+//    
+//    /** Reads a key file as text. Handles either raw Base64 or a full PEM block. */
+//    private static String readKeyFile(Path path) throws IOException {
+//        if (!Files.exists(path)) {
+//            throw new IllegalStateException("Key file not found: " + path.toAbsolutePath());
+//        }
+//        return Files.readString(path, StandardCharsets.UTF_8);
+//    }
+//
+//    /**
+//     * Prints information that catches the classic "invisible difference"
+//     * problems: trailing newline, BOM, CRLF vs LF, unexpected length, etc.
+//     */
+//    private static void printPayloadDiagnostics(byte[] payloadBytes) throws Exception {
+//        System.out.println("========== PAYLOAD DIAGNOSTICS ==========");
+//        System.out.println("File: " + Path.of(PAYLOAD_FILE_PATH).toAbsolutePath());
+//        System.out.println("Byte length: " + payloadBytes.length);
+//
+//        System.out.println("First 20 bytes (hex): "
+//                + hex(payloadBytes, 0, Math.min(20, payloadBytes.length)));
+//        int tailStart = Math.max(0, payloadBytes.length - 20);
+//        System.out.println("Last 20 bytes (hex):  "
+//                + hex(payloadBytes, tailStart, payloadBytes.length));
+//
+//        boolean hasBom = payloadBytes.length >= 3
+//                && (payloadBytes[0] & 0xFF) == 0xEF
+//                && (payloadBytes[1] & 0xFF) == 0xBB
+//                && (payloadBytes[2] & 0xFF) == 0xBF;
+//        System.out.println("Starts with UTF-8 BOM: " + hasBom);
+//
+//        boolean endsWithNewline = payloadBytes.length > 0
+//                && (payloadBytes[payloadBytes.length - 1] == '\n'
+//                    || payloadBytes[payloadBytes.length - 1] == '\r');
+//        System.out.println("Ends with trailing newline/CR: " + endsWithNewline);
+//
+//        boolean containsCrlf = containsSequence(payloadBytes, new byte[]{'\r', '\n'});
+//        System.out.println("Contains CRLF line endings: " + containsCrlf);
+//
+//        System.out.println("SHA-256 (hex): " + sha256Hex(payloadBytes));
+//        System.out.println();
+//        System.out.println("Payload decoded as UTF-8 (for eyeballing only - "
+//                + "this is NOT what gets hashed/signed, the raw bytes above are):");
+//        System.out.println(new String(payloadBytes, StandardCharsets.UTF_8));
+//        System.out.println();
+//    }
+//
+//    private static boolean containsSequence(byte[] haystack, byte[] needle) {
+//        outer:
+//        for (int i = 0; i <= haystack.length - needle.length; i++) {
+//            for (int j = 0; j < needle.length; j++) {
+//                if (haystack[i + j] != needle[j]) {
+//                    continue outer;
+//                }
+//            }
+//            return true;
+//        }
+//        return false;
+//    }
+//
+//    private static String hex(byte[] bytes, int from, int to) {
+//        return HexFormat.of().formatHex(bytes, from, to);
+//    }
+//
+//    private static String sha256Hex(byte[] payloadBytes) throws Exception {
+//        MessageDigest digest = MessageDigest.getInstance("SHA-256");
+//        byte[] hash = digest.digest(payloadBytes);
+//        return HexFormat.of().formatHex(hash);
+//    }
+//
+//    // ---- Key loading ---------------------------------------------------------
+//
+//    private static PrivateKey loadPrivateKey(String base64) throws Exception {
+//        try {
+//            byte[] decoded = Base64.getDecoder().decode(stripWhitespace(base64));
+//            PKCS8EncodedKeySpec spec = new PKCS8EncodedKeySpec(decoded);
+//            KeyFactory keyFactory = KeyFactory.getInstance("RSA");
+//            return keyFactory.generatePrivate(spec);
+//        } catch (IllegalArgumentException | InvalidKeySpecException ex) {
+//            throw new IllegalStateException(
+//                    "Failed to load private key - check it's Base64 PKCS#8 with no PEM headers/line breaks", ex);
+//        }
+//    }
+//
+//    private static PublicKey loadPublicKey(String base64) throws Exception {
+//        try {
+//            byte[] decoded = Base64.getDecoder().decode(stripWhitespace(base64));
+//            X509EncodedKeySpec spec = new X509EncodedKeySpec(decoded);
+//            KeyFactory keyFactory = KeyFactory.getInstance("RSA");
+//            return keyFactory.generatePublic(spec);
+//        } catch (IllegalArgumentException | InvalidKeySpecException ex) {
+//            throw new IllegalStateException(
+//                    "Failed to load public key - check it's Base64 X.509 with no PEM headers/line breaks", ex);
+//        }
+//    }
+//
+//    private static String stripWhitespace(String value) {
+//        return value.replaceAll("\\s+", "");
+//    }
+//
+//    // ---- Sign / verify ---------------------------------------------------------
+//
+//    public static String sign(byte[] payloadBytes, PrivateKey privateKey) throws Exception {
+//        Signature signature = Signature.getInstance(SIGNING_ALGORITHM);
+//        signature.initSign(privateKey);
+//        signature.update(payloadBytes);
+//        return Base64.getEncoder().encodeToString(signature.sign());
+//    }
+//
+//    public static boolean verify(byte[] payloadBytes, String signatureBase64, PublicKey publicKey) throws Exception {
+//        Signature signature = Signature.getInstance(SIGNING_ALGORITHM);
+//        signature.initVerify(publicKey);
+//        signature.update(payloadBytes);
+//        byte[] signatureBytes = Base64.getDecoder().decode(signatureBase64);
+//        return signature.verify(signatureBytes);
+//    }
+//}

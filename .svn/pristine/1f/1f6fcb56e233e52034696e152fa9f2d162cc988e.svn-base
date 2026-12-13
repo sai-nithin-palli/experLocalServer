@@ -1,0 +1,60 @@
+//package com.dgca.bcas.entity.permit;
+//
+//import java.util.UUID;
+//
+//import com.dgca.bcas.audit.BaseEntity;
+//import com.dgca.bcas.entity.master.MasterZone;
+//
+//import jakarta.persistence.Column;
+//import jakarta.persistence.Entity;
+//import jakarta.persistence.FetchType;
+//import jakarta.persistence.GeneratedValue;
+//import jakarta.persistence.GenerationType;
+//import jakarta.persistence.Id;
+//import jakarta.persistence.Index;
+//import jakarta.persistence.JoinColumn;
+//import jakarta.persistence.ManyToOne;
+//import jakarta.persistence.Table;
+//import jakarta.persistence.UniqueConstraint;
+//import lombok.AllArgsConstructor;
+//import lombok.EqualsAndHashCode;
+//import lombok.Getter;
+//import lombok.NoArgsConstructor;
+//import lombok.Setter;
+//import lombok.ToString;
+//import lombok.experimental.SuperBuilder;
+//
+//@Entity
+//@Table(
+//    name = "permit_zone_mapping",
+//    uniqueConstraints = {
+//        @UniqueConstraint(columnNames = {"holder_id", "zone_id"})
+//    }, indexes = {
+//            @Index(name = "idx_permit_zone_mapping_holder_id", columnList = "holder_id")
+//        }
+//)
+//@Getter
+//@Setter
+//@SuperBuilder
+//@NoArgsConstructor
+//@AllArgsConstructor
+//@EqualsAndHashCode(callSuper = false)
+//@ToString(callSuper = false)
+//public class PermitZoneMapping extends BaseEntity {
+//
+//	 	@Id
+//	    @GeneratedValue(strategy = GenerationType.UUID)
+//	    @Column(name = "mapping_id")
+//	    private UUID permitZoneMappingId;
+//
+//	    @ManyToOne(fetch = FetchType.LAZY)
+//	    @JoinColumn(name = "holder_id", nullable = false)
+//	    private PermitHolder permitHolder;
+//
+//	    @ManyToOne(fetch = FetchType.LAZY)
+//	    @JoinColumn(name = "zone_id", nullable = false)
+//	    private MasterZone zone;
+//	    
+//	    @Column(name = "device_ids", length = 1000)
+//	    private String deviceIds;
+//	}

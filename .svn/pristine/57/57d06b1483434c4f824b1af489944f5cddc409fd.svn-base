@@ -1,0 +1,34 @@
+package com.dgca.bcas.controller;
+
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RestController;
+
+import com.dgca.bcas.dto.request.DeviceRegisterRequestDTO;
+import com.dgca.bcas.dto.response.DeviceRegisterResponseDTO;
+import com.dgca.bcas.service.DeviceSyncService;
+
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+
+@Slf4j
+@RestController
+@RequiredArgsConstructor
+public class DeviceController 
+{
+    private final DeviceSyncService deviceSyncService;
+
+    @PostMapping(value = "/setDeviceDetails")
+    public ResponseEntity<DeviceRegisterResponseDTO> registerDevice(@Valid
+    		@RequestBody DeviceRegisterRequestDTO request)
+    {
+    	log.info("Came to Register Device API");
+//        log.info("REQUEST → registerDevice | deviceCount={} ,"
+//        		+ (request.getDevices() == null ? 0 : request.getDevices().size()));
+        
+        DeviceRegisterResponseDTO response =deviceSyncService.syncDeviceData(request);
+        return ResponseEntity.ok(response);
+    }
+}

@@ -1,0 +1,43 @@
+//package com.dgca.bcas.repository;
+//
+//import java.util.List;
+//import java.util.Optional;
+//import java.util.UUID;
+//
+//import org.springframework.data.jpa.repository.JpaRepository;
+//
+//import com.dgca.bcas.entity.master.MasterZone;
+//
+//public interface MasterZoneRepository extends JpaRepository<MasterZone, UUID> {
+//	
+//	Optional<MasterZone> findByTerminal_TerminalIdAndZoneCode(
+//		    UUID terminalId,
+//		    String zoneCode
+//		);
+////    List<MasterZone> findByTerminalId(UUID terminalId);
+//
+////    @Modifying
+////    @Query("UPDATE MasterZone z SET z.status = 'INACTIVE' WHERE z.terminal.terminalId = :terminalId")
+////    void deactivateAllByTerminalId(
+////    	    @Param("terminalId") Long terminalId,
+////    	    @Param("status") CommonStatus status
+////    	);    
+//    
+//	Optional<MasterZone> findByZoneCodeAndTerminal_TerminalId(String zoneCode, UUID terminalId);
+//
+//    Optional<MasterZone> findByZoneCodeAndTerminal_TerminalCode(String zoneCode, String terminalCode);
+//    
+//    List<MasterZone> findByTerminal_TerminalId(UUID terminalId);
+//    
+//    Optional<MasterZone> findByZoneCode(String zoneCode);
+//    
+////    @Modifying
+////    @Query("UPDATE MasterZone z SET z.status = :status WHERE z.terminal.terminalId = :terminalId")
+////    void updateStatusByTerminalId(@Param("terminalId") UUID terminalId, @Param("status") CommonStatus status);
+////
+////    @Modifying
+////    @Query("UPDATE MasterZone z SET z.status = :status WHERE z.terminal.airport.airportId = :airportId")
+////    void updateStatusByAirportId(@Param("airportId") UUID airportId, @Param("status") CommonStatus status);
+//}
+//
+//

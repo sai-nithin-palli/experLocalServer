@@ -1,0 +1,9 @@
+package com.dgca.bcas.repository;
+
+import org.springframework.data.jpa.repository.JpaRepository;
+
+import com.dgca.bcas.entity.sync.SyncHeartbeatPayloadStore;
+
+
+public interface SyncHeartbeatPayloadStoreRepository extends JpaRepository<SyncHeartbeatPayloadStore, Long> {
+}

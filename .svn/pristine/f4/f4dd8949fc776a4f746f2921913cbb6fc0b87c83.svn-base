@@ -1,0 +1,259 @@
+//package com.dgca.bcas.security;
+//
+//import static org.junit.jupiter.api.Assertions.assertEquals;
+//import static org.junit.jupiter.api.Assertions.assertTrue;
+//
+//import java.nio.charset.StandardCharsets;
+//import java.security.KeyPair;
+//import java.security.KeyPairGenerator;
+//import java.security.Signature;
+//import java.util.Base64;
+//
+//import org.junit.jupiter.api.Test;
+//import org.springframework.beans.factory.annotation.Autowired;
+//import org.springframework.beans.factory.annotation.Qualifier;
+//import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
+//
+//import com.dgca.bcas.config.CanonicalJsonConfig;
+//import com.fasterxml.jackson.databind.ObjectMapper;
+//import com.fasterxml.jackson.databind.ObjectWriter;
+//import com.fasterxml.jackson.databind.json.JsonMapper;
+//
+//@SpringJUnitConfig(classes = CanonicalJsonConfig.class)
+//class CanonicalJsonTest {
+//
+//    private final ObjectMapper objectMapper =
+//            JsonMapper.builder()
+//                    .findAndAddModules()
+//                    .build();
+//
+//    @Autowired
+//    @Qualifier("canonicalJsonWriter")
+//    private ObjectWriter canonicalJsonWriter;
+//
+//    @Test
+//    void shouldSortRootAndNestedObjectKeys() throws Exception {
+//
+//        String inputJson = """
+//                {
+//                  "vendorId": "V001",
+//                  "requestId": "REQ-001",
+//                  "details": {
+//                    "zoneCode": "Z01",
+//                    "airportCode": "HYD"
+//                  },
+//                  "recordCount": 1
+//                }
+//                """;
+//
+//        Object parsedPayload =
+//                objectMapper.readValue(inputJson, Object.class);
+//
+//        String canonicalJson =
+//                canonicalJsonWriter.writeValueAsString(parsedPayload);
+//
+//        String expectedJson =
+//                "{\"details\":{\"airportCode\":\"HYD\",\"zoneCode\":\"Z01\"},"
+//                        + "\"recordCount\":1,"
+//                        + "\"requestId\":\"REQ-001\","
+//                        + "\"vendorId\":\"V001\"}";
+//
+//        System.out.println("Canonical JSON:");
+//        System.out.println(canonicalJson);
+//
+//        assertEquals(expectedJson, canonicalJson);
+//    }
+//
+//    @Test
+//    void differentKeyOrderShouldProduceSameCanonicalJson()
+//            throws Exception {
+//
+//        String firstJson = """
+//                {
+//                  "vendorId": "V001",
+//                  "requestId": "REQ-001",
+//                  "details": {
+//                    "zoneCode": "Z01",
+//                    "airportCode": "HYD"
+//                  }
+//                }
+//                """;
+//
+//        String secondJson = """
+//                {
+//                  "details": {
+//                    "airportCode": "HYD",
+//                    "zoneCode": "Z01"
+//                  },
+//                  "requestId": "REQ-001",
+//                  "vendorId": "V001"
+//                }
+//                """;
+//
+//        Object firstPayload =
+//                objectMapper.readValue(firstJson, Object.class);
+//
+//        Object secondPayload =
+//                objectMapper.readValue(secondJson, Object.class);
+//
+//        String firstCanonicalJson =
+//                canonicalJsonWriter.writeValueAsString(firstPayload);
+//
+//        String secondCanonicalJson =
+//                canonicalJsonWriter.writeValueAsString(secondPayload);
+//
+//        System.out.println("First canonical JSON:");
+//        System.out.println(firstCanonicalJson);
+//
+//        System.out.println("Second canonical JSON:");
+//        System.out.println(secondCanonicalJson);
+//
+//        assertEquals(firstCanonicalJson, secondCanonicalJson);
+//    }
+//
+//    @Test
+//    void shouldPreserveArrayElementOrderButSortObjectKeys()
+//            throws Exception {
+//
+//        String inputJson = """
+//                {
+//                  "users": [
+//                    {
+//                      "userId": "U002",
+//                      "aepNumber": "A002"
+//                    },
+//                    {
+//                      "userId": "U001",
+//                      "aepNumber": "A001"
+//                    }
+//                  ]
+//                }
+//                """;
+//
+//        Object parsedPayload =
+//                objectMapper.readValue(inputJson, Object.class);
+//
+//        String canonicalJson =
+//                canonicalJsonWriter.writeValueAsString(parsedPayload);
+//
+//        String expectedJson =
+//                "{\"users\":["
+//                        + "{\"aepNumber\":\"A002\",\"userId\":\"U002\"},"
+//                        + "{\"aepNumber\":\"A001\",\"userId\":\"U001\"}"
+//                        + "]}";
+//
+//        System.out.println("Canonical array JSON:");
+//        System.out.println(canonicalJson);
+//
+//        assertEquals(expectedJson, canonicalJson);
+//    }
+//
+//    @Test
+//    void signatureShouldVerifyWhenReceivedJsonHasDifferentKeyOrder()
+//            throws Exception {
+//
+//        String senderJson = """
+//                {
+//                  "vendorId": "V001",
+//                  "requestId": "REQ-001",
+//                  "recordCount": 1,
+//                  "details": {
+//                    "zoneCode": "Z01",
+//                    "airportCode": "HYD"
+//                  }
+//                }
+//                """;
+//
+//        String receiverJson = """
+//                {
+//                  "details": {
+//                    "airportCode": "HYD",
+//                    "zoneCode": "Z01"
+//                  },
+//                  "recordCount": 1,
+//                  "requestId": "REQ-001",
+//                  "vendorId": "V001"
+//                }
+//                """;
+//
+//        /*
+//         * Simulates SignedRestClient.
+//         */
+//        Object senderPayload =
+//                objectMapper.readValue(senderJson, Object.class);
+//
+//        String senderCanonicalJson =
+//                canonicalJsonWriter.writeValueAsString(senderPayload);
+//
+//        KeyPairGenerator keyPairGenerator =
+//                KeyPairGenerator.getInstance("RSA");
+//
+//        keyPairGenerator.initialize(2048);
+//
+//        KeyPair keyPair =
+//                keyPairGenerator.generateKeyPair();
+//
+//        Signature signer =
+//                Signature.getInstance("SHA256withRSA");
+//
+//        signer.initSign(keyPair.getPrivate());
+//
+//        signer.update(
+//                senderCanonicalJson.getBytes(StandardCharsets.UTF_8)
+//        );
+//
+//        byte[] signatureBytes = signer.sign();
+//
+//        String signatureHeader =
+//                Base64.getEncoder().encodeToString(signatureBytes);
+//
+//        /*
+//         * Simulates SignatureVerificationFilter.
+//         */
+//        Object receivedPayload =
+//                objectMapper.readValue(receiverJson, Object.class);
+//
+//        String receiverCanonicalJson =
+//                canonicalJsonWriter.writeValueAsString(
+//                        receivedPayload
+//                );
+//
+//        Signature verifier =
+//                Signature.getInstance("SHA256withRSA");
+//
+//        verifier.initVerify(keyPair.getPublic());
+//
+//        verifier.update(
+//                receiverCanonicalJson.getBytes(
+//                        StandardCharsets.UTF_8
+//                )
+//        );
+//
+//        byte[] receivedSignature =
+//                Base64.getDecoder().decode(signatureHeader);
+//
+//        boolean verificationResult =
+//                verifier.verify(receivedSignature);
+//
+//        System.out.println("Sender canonical JSON:");
+//        System.out.println(senderCanonicalJson);
+//
+//        System.out.println("Receiver canonical JSON:");
+//        System.out.println(receiverCanonicalJson);
+//
+//        System.out.println(
+//                "Signature verification result: "
+//                        + verificationResult
+//        );
+//
+//        assertEquals(
+//                senderCanonicalJson,
+//                receiverCanonicalJson
+//        );
+//
+//        assertTrue(
+//                verificationResult,
+//                "Signature should verify after both payloads are canonicalized"
+//        );
+//    }
+//}

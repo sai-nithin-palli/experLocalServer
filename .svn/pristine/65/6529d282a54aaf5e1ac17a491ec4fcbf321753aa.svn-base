@@ -1,0 +1,57 @@
+//package com.dgca.bcas.service;
+//
+//import org.springframework.stereotype.Service;
+//import org.springframework.transaction.annotation.Transactional;
+//
+//import com.dgca.bcas.entity.master.MasterZone;
+//import com.dgca.bcas.entity.permit.PermitHolder;
+//import com.dgca.bcas.entity.permit.PermitZoneMapping;
+//import com.dgca.bcas.exception.ResourceNotFoundException;
+//import com.dgca.bcas.repository.MasterZoneRepository;
+//import com.dgca.bcas.repository.PermitHolderRepository;
+//import com.dgca.bcas.repository.PermitZoneMappingRepository;
+//
+//import lombok.RequiredArgsConstructor;
+//import lombok.extern.slf4j.Slf4j;
+//
+//@Slf4j
+//@Service
+//@RequiredArgsConstructor
+//public class PermitZoneMappingService {
+//	
+//	private final PermitHolderRepository permitHolderRepository;
+//	private final MasterZoneRepository zoneRepository;
+//	private final PermitZoneMappingRepository permitZoneMappingRepository;
+//
+//	@Transactional
+//	public void assignZoneToUser(String userId, String zoneCode) {
+//
+//	    PermitHolder holder = permitHolderRepository
+//	            .findByUserId(userId)
+//	            .orElseThrow(() ->
+//	                    new ResourceNotFoundException(
+//	                            "USER_NOT_FOUND",
+//	                            "User not found"));
+//
+//	    MasterZone zone = zoneRepository
+//	            .findByZoneCode(zoneCode)
+//	            .orElseThrow(() ->
+//	                    new ResourceNotFoundException(
+//	                            "ZONE_NOT_FOUND",
+//	                            "Zone not found"));
+//
+//	    boolean exists = permitZoneMappingRepository
+//	            .existsByPermitHolderAndZone(holder, zone);
+//
+//	    if (!exists) {
+//
+//	        PermitZoneMapping mapping =
+//	                PermitZoneMapping.builder()
+//	                        .permitHolder(holder)
+//	                        .zone(zone)
+//	                        .build();
+//
+//	        permitZoneMappingRepository.save(mapping);
+//	    }
+//	}
+//}

@@ -1,0 +1,36 @@
+//package com.dgca.bcas.dto.request;
+//
+//import java.util.List;
+//
+//import jakarta.validation.Valid;
+//import jakarta.validation.constraints.NotBlank;
+//import jakarta.validation.constraints.Pattern;
+//import jakarta.validation.constraints.Size;
+//import lombok.AllArgsConstructor;
+//import lombok.Data;
+//import lombok.NoArgsConstructor;
+//
+///**
+// * Used when terminals are nested inside an AirportRequestDTO.
+// * airportCode is inherited from the parent — not repeated here.
+// */
+//@Data
+//@NoArgsConstructor
+//@AllArgsConstructor
+//public class TerminalInAirportRequestDTO {
+//
+//    @NotBlank(message = "Terminal code is required")
+//    @Size(max = 20, message = "Terminal code must not exceed 20 characters")
+//    private String terminalCode;
+//
+//    @NotBlank(message = "Terminal name is required")
+//    @Size(max = 100, message = "Terminal name must not exceed 100 characters")
+//    private String terminalName;
+//
+//    @NotBlank(message = "Status is required")
+//    @Pattern(regexp = "ACTIVE|INACTIVE", message = "Status must be ACTIVE or INACTIVE")
+//    private String status;
+//
+//    @Valid
+//    private List<ZoneInTerminalRequestDTO> zones;
+//}

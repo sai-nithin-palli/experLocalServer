@@ -1,0 +1,20 @@
+package com.dgca.bcas.converter;
+
+import com.dgca.bcas.enums.PunchType;
+
+import jakarta.persistence.AttributeConverter;
+import jakarta.persistence.Converter;
+
+@Converter(autoApply = true)
+public class PunchTypeConverter implements AttributeConverter<PunchType, Integer> {
+
+    @Override
+    public Integer convertToDatabaseColumn(PunchType attribute) {
+        return attribute == null ? null : attribute.getValue();
+    }
+
+    @Override
+    public PunchType convertToEntityAttribute(Integer dbData) {
+        return dbData == null ? null : PunchType.fromValue(dbData);
+    }
+}

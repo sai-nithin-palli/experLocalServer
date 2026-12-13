@@ -1,0 +1,125 @@
+package com.dgca.bcas.service;
+
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Service;
+
+import com.dgca.bcas.dto.request.AlertSyncRequestDTO;
+import com.dgca.bcas.dto.response.AlertSyncResponseDTO;
+
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+
+@Slf4j
+@Service
+@RequiredArgsConstructor
+public class SecurityAlertSyncService 
+{
+  private final SyncIngestionService syncIngestionService;
+//  private final SecurityAlertPushService securityAlertPushService;
+	    
+    @Value("${central.server.security-alert.url}")
+    private String centralAlertSyncApi;
+    
+    public AlertSyncResponseDTO processSecurityAlertSync(AlertSyncRequestDTO request) 
+    {
+    	return syncIngestionService.processSecurityAlertSync(request);
+    	
+//        if (!result.isFlagged() && result.getSyncId() != null) 
+//        {
+//            securityAlertPushService.attemptImmediatePush(result.getSyncId());
+//            result.setMessage("Alert saved successfully. Push to central server initiated.");
+//        } 
+//        else if (result.isFlagged()) 
+//        {
+//            result.setMessage("Not pushed to central — alert saved with validation issue: "
+//                    + result.getFlagReason());
+//        }
+    }
+    
+    
+//     private void pushAlertsToCentral(AlertSyncRequestDTO request) {
+//	        Long syncId = null;
+//	        try {
+//	            // Save outbox entry
+//	            syncId = securityAlertService.savePayloadAndOutboxEntry(request);
+//
+//	            // Push to central
+//	            List<String> failedTxnIds = pushTocentralServer(request);
+//
+//	            // Mark results
+//	            List<String> sentTxnIds = request.getDeviceAlerts().stream()
+//	                    .map(AlertDTO::getTxnId)
+//	                    .filter(Objects::nonNull)
+//	                    .toList();
+//
+//	            securityAlertService.markSyncResults(sentTxnIds, failedTxnIds);
+//	            securityAlertService.markOutboxSuccess(syncId);
+//
+//	            log.info("[SecurityAlertSync] Real time push complete. Sent: {}, Failed: {}",
+//	                    sentTxnIds.size(), failedTxnIds.size());
+//
+//	        } catch (IllegalStateException ex) {
+//	            log.error("[SecurityAlertSync] Real time push failed. " +
+//	                    "Scheduler will retry. Reason: {}", ex.getMessage());
+//	            if (syncId != null) {
+//	                securityAlertService.markOutboxFailed(syncId, ex.getMessage());
+//	            }
+//	            // Do not rethrow — device already got success response
+//	        }
+//	    }
+//
+//	    private List<String> pushTocentralServer(AlertSyncRequestDTO payload) {
+//	        try {
+//	            HttpHeaders headers = new HttpHeaders();
+//	            headers.setContentType(MediaType.APPLICATION_JSON);
+//	            HttpEntity<AlertSyncRequestDTO> request = new HttpEntity<>(payload, headers);
+//
+//	            ResponseEntity<SecurityAlertCentralSyncResponse> response = restTemplate.exchange(
+//	                    centralAlertSyncApi,
+//	                    HttpMethod.POST,
+//	                    request,
+//	                    SecurityAlertCentralSyncResponse.class
+//	            );
+//
+//	            if (response.getBody() == null) {
+//	                log.error("[SecurityAlertSync] Central server returned null response.");
+//	                throw new IllegalStateException("Central server returned null response");
+//	            }
+//
+//	            return response.getBody().getFailedTxnIds() != null
+//	                    ? response.getBody().getFailedTxnIds()
+//	                    : Collections.emptyList();
+//
+//	        } catch (HttpClientErrorException ex) {
+//	            log.error("[SecurityAlertSync] Central server rejected request (4xx) — {}: {}.",
+//	                    ex.getStatusCode(), ex.getResponseBodyAsString());
+//	            throw new IllegalStateException(
+//	                    "Central server rejected request: " + ex.getStatusCode(), ex);
+//
+//	        } catch (HttpServerErrorException ex) {
+//	            log.error("[SecurityAlertSync] Central server error (5xx) — {}.",
+//	                    ex.getStatusCode());
+//	            throw new IllegalStateException(
+//	                    "Central server error: " + ex.getStatusCode(), ex);
+//
+//	        } catch (ResourceAccessException ex) {
+//	            log.error("[SecurityAlertSync] Could not reach central server.", ex);
+//	            throw new IllegalStateException("Could not reach central server", ex);
+//	        }
+//	    }
+    
+//    public AlertSyncResponseDTO processSecurityAlertSync(AlertSyncRequestDTO request)
+//    {
+//    	  AlertSyncResponseDTO result = syncIngestionService.processSecurityAlertSync(request);
+//    	  
+//          log.info("processSecurityAlertSync completed: totalSaved={} | totalFlagged={}",
+//                  result.getTotalSaved(),
+//                  result.getTotalFlagged());
+//   
+//          return result;
+//      
+//    }
+
+
+  
+}

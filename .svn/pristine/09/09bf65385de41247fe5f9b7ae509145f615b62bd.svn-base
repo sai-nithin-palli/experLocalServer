@@ -1,0 +1,51 @@
+package com.dgca.bcas.service;
+
+import static com.dgca.bcas.config.AsyncConfig.CENTRAL_PUSH_EXECUTOR;
+
+import java.util.Optional;
+
+import org.springframework.scheduling.annotation.Async;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.dgca.bcas.entity.sync.SyncInboxDevice;
+import com.dgca.bcas.repository.SyncInboxDeviceRepository;
+import com.dgca.bcas.scheduler.SecurityAlertSyncScheduler;
+
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+
+@Slf4j
+@Service
+@RequiredArgsConstructor
+public class SecurityAlertPushService 
+{
+    private final SyncInboxDeviceRepository syncInboxDeviceRepository;
+    private final SecurityAlertSyncScheduler securityAlertSyncScheduler;
+
+    @org.springframework.beans.factory.annotation.Value("${central.server.security-alert.url}")
+    private String centralAlertSyncApi;
+
+    @Async(CENTRAL_PUSH_EXECUTOR)
+    public void attemptImmediatePush(long syncId) 
+    {
+        log.info("[SecurityAlertPushService] Immediate push triggered for SyncId={}", syncId);
+
+        Optional<SyncInboxDevice> inboxOpt = fetchInboxWithPayload(syncId);
+        if (inboxOpt.isEmpty()) 
+        {	
+            log.error("[SecurityAlertPushService] SyncInboxDevice not found for SyncId={}. " +
+                    "Skipping immediate push — scheduler will not find it either if this is unexpected.", syncId);
+            return;
+        }
+        log.info("[SecurityAlertPushService] Pushing to URL: {}", centralAlertSyncApi);
+        
+        SyncInboxDevice inbox = inboxOpt.get();
+        securityAlertSyncScheduler.processInboxRecord(inbox);
+    }
+    @Transactional(readOnly = true)
+    public Optional<SyncInboxDevice> fetchInboxWithPayload(long syncId) 
+    {
+        return syncInboxDeviceRepository.findByIdWithPayload(syncId);
+    }
+}

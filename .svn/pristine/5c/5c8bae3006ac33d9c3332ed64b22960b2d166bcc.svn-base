@@ -1,0 +1,26 @@
+package com.dgca.bcas.service;
+
+import org.springframework.stereotype.Service;
+
+import com.dgca.bcas.dto.request.DeviceHeartBeatRequestDTO;
+import com.dgca.bcas.dto.response.DeviceHeartBeatResponseDTO;
+
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+
+@Slf4j
+@Service
+@RequiredArgsConstructor
+public class DeviceHeartBeatService {
+
+    private final SyncIngestionService syncIngestionService;
+
+    public DeviceHeartBeatResponseDTO syncDeviceHeartBeat(
+            DeviceHeartBeatRequestDTO request) {
+
+        log.info("Device heartbeat sync started, vendorId={}",
+                request.getVendorId());
+
+        return syncIngestionService.processDeviceHeartBeat(request);
+    }
+}

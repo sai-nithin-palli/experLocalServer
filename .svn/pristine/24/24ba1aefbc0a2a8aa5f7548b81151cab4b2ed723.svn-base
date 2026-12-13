@@ -1,0 +1,51 @@
+package com.dgca.bcas.security;
+
+import static com.dgca.bcas.constants.HttpHeaderConstants.IV;
+import static com.dgca.bcas.constants.HttpHeaderConstants.SECRET_KEY_VERSION;
+
+import org.springframework.stereotype.Component;
+
+import com.dgca.bcas.dto.request.SyncRequestHeaders;
+
+import jakarta.servlet.http.HttpServletRequest;
+import lombok.RequiredArgsConstructor;
+
+@Component
+@RequiredArgsConstructor
+public class SyncRequestHeaderProvider {
+
+    private final HttpServletRequest httpServletRequest;
+    
+    public SyncRequestHeaders getCurrentHeaders() {
+        return new SyncRequestHeaders(
+                getSecretKeyVersion()
+//                getIv()
+        );
+    }
+
+    public String getSecretKeyVersion() {
+        return normalize(
+                httpServletRequest.getHeader(
+                        SECRET_KEY_VERSION
+                )
+        );
+    }
+
+    public String getIv() {
+        return normalize(
+                httpServletRequest.getHeader(IV)
+        );
+    }
+
+    private String normalize(String value) {
+        if (value == null) {
+            return null;
+        }
+
+        String normalizedValue = value.trim();
+
+        return normalizedValue.isEmpty()
+                ? null
+                : normalizedValue;
+    }
+}

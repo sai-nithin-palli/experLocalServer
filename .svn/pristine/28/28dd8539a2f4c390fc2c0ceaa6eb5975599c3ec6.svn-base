@@ -1,0 +1,46 @@
+//package com.dgca.bcas.controller;
+//
+//import com.dgca.bcas.dto.request.TerminalRequestDTO;
+//import com.dgca.bcas.dto.response.ApiResponseDTO;
+//import com.dgca.bcas.dto.response.TerminalResponseDTO;
+//import com.dgca.bcas.service.TerminalService;
+//import jakarta.validation.Valid;
+//import lombok.RequiredArgsConstructor;
+//import org.springframework.http.ResponseEntity;
+//import org.springframework.web.bind.annotation.*;
+//
+//import java.util.Map;
+//
+//@RestController
+//@RequestMapping("/api/bcas")
+//@RequiredArgsConstructor
+//public class TerminalController {
+//
+//    private final TerminalService terminalService;
+//
+//    @PostMapping("/addTerminal")
+//    public ResponseEntity<ApiResponseDTO<Void>> addTerminal(
+//            @Valid @RequestBody TerminalRequestDTO request) {
+//
+//        terminalService.upsertTerminal(request);
+//        return ResponseEntity.ok(ApiResponseDTO.success());
+//    }
+//
+//    @GetMapping("/terminal/{terminalCode}")
+//    public ResponseEntity<ApiResponseDTO<Map<String, TerminalResponseDTO>>> getTerminal(
+//            @PathVariable String terminalCode) {
+//
+//        TerminalResponseDTO terminal = terminalService.getTerminalByCode(terminalCode);
+//        return ResponseEntity.ok(
+//                ApiResponseDTO.success(
+//                        "Terminal fetched successfully.",
+//                        Map.of("terminal", terminal)));
+//    }
+//    
+//    @DeleteMapping("/terminal/{terminalCode}")
+//    public ResponseEntity<ApiResponseDTO<Void>> deleteTerminal(@PathVariable String terminalCode) {
+//        terminalService.deleteByCode(terminalCode);
+//        return ResponseEntity.ok(ApiResponseDTO.success());
+//    }
+//    
+//}

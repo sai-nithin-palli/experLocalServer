@@ -1,0 +1,45 @@
+//package com.dgca.bcas.controller;
+//
+//import com.dgca.bcas.dto.request.ZoneRequestDTO;
+//import com.dgca.bcas.dto.response.ApiResponseDTO;
+//import com.dgca.bcas.dto.response.ZoneResponseDTO;
+//import com.dgca.bcas.service.ZoneService;
+//import jakarta.validation.Valid;
+//import lombok.RequiredArgsConstructor;
+//import org.springframework.http.ResponseEntity;
+//import org.springframework.web.bind.annotation.*;
+//
+//import java.util.Map;
+//
+//@RestController
+//@RequestMapping("/api/bcas")
+//@RequiredArgsConstructor
+//public class ZoneController {
+//
+//    private final ZoneService zoneService;
+//
+//    @PostMapping("/zone")
+//    public ResponseEntity<ApiResponseDTO<Void>> addZone(
+//            @Valid @RequestBody ZoneRequestDTO request) {
+//
+//        zoneService.upsertZone(request);
+//        return ResponseEntity.ok(ApiResponseDTO.success());
+//    }
+//
+//    @GetMapping("terminal/{terminalCode}/zone/{zoneCode}")
+//    public ResponseEntity<ApiResponseDTO<Map<String, ZoneResponseDTO>>> getZone(
+//    		@PathVariable String zoneCode, @PathVariable String terminalCode) {
+//
+//        ZoneResponseDTO zone = zoneService.getZoneByCode(zoneCode, terminalCode);
+//        return ResponseEntity.ok(
+//                ApiResponseDTO.success(
+//                        "Zone fetched successfully.",
+//                        Map.of("zone", zone)));
+//    }
+//    
+//    @DeleteMapping("terminal/{terminalCode}/zone/{zoneCode}")
+//    public ResponseEntity<ApiResponseDTO<Void>> deleteZone(@PathVariable String zoneCode, @PathVariable String terminalCode) {
+//        zoneService.deleteByCode(zoneCode, terminalCode);
+//        return ResponseEntity.ok(ApiResponseDTO.success());
+//    }
+//}

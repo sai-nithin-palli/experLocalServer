@@ -1,0 +1,20 @@
+package com.dgca.bcas.converter;
+
+import com.dgca.bcas.enums.AuthMode;
+
+import jakarta.persistence.AttributeConverter;
+import jakarta.persistence.Converter;
+
+@Converter(autoApply = true)
+public class AuthModeConverter implements AttributeConverter<AuthMode, Integer> {
+
+    @Override
+    public Integer convertToDatabaseColumn(AuthMode attribute) {
+        return attribute == null ? null : attribute.getValue();
+    }
+
+    @Override
+    public AuthMode convertToEntityAttribute(Integer dbData) {
+        return dbData == null ? null : AuthMode.fromValue(dbData);
+    }
+}

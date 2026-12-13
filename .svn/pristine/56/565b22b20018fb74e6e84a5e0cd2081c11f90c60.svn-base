@@ -1,0 +1,20 @@
+package com.dgca.bcas.enums;
+
+public enum PermitType {
+      AEP(1),
+      TAEP(2),
+      VAEP(3);
+
+      private final int value;
+
+      PermitType(int value) { this.value = value; }
+
+      public int getValue() { return value; }
+
+      public static PermitType fromValue(int value) {
+          for (PermitType s : values()) {
+              if (s.value == value) return s;
+          }
+          throw new IllegalArgumentException("Unknown status value: " + value);
+      }
+}

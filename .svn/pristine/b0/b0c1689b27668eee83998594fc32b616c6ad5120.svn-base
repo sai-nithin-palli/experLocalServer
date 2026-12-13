@@ -1,0 +1,209 @@
+package com.dgca.bcas.scheduler;
+
+import java.time.LocalDateTime;
+import java.util.List;
+
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.ResponseEntity;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Component;
+import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.web.client.HttpServerErrorException;
+import org.springframework.web.client.ResourceAccessException;
+import org.springframework.web.client.RestTemplate;
+
+import com.dgca.bcas.dto.request.DeviceHeartBeatCentralRequest;
+import com.dgca.bcas.dto.request.DeviceHeartBeatRequestDTO;
+import com.dgca.bcas.dto.response.DeviceHeartBeatResponseDTO;
+import com.dgca.bcas.entity.sync.SyncHeartbeatInboxDevice;
+import com.dgca.bcas.entity.sync.SyncHeartbeatOutboxCentral;
+import com.dgca.bcas.enums.KeySource;
+import com.dgca.bcas.enums.ProcessingStatus;
+import com.dgca.bcas.exception.CentralServerUnavailableException;
+import com.dgca.bcas.security.SignedRestClient;
+import com.dgca.bcas.service.DeviceHeartBeatSchedulerService;
+import com.dgca.bcas.service.SyncIngestionService;
+import com.fasterxml.jackson.databind.ObjectMapper;
+
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+
+@Component
+@RequiredArgsConstructor
+@Slf4j
+public class DeviceHeartBeatSyncScheduler 
+{
+    private final DeviceHeartBeatSchedulerService deviceHeartBeatSchedulerService;
+    private final RestTemplate restTemplate;
+    private final ObjectMapper objectMapper;
+    private final SyncIngestionService syncIngestionService;
+    private final SignedRestClient signedRestClient;
+
+    @Value("${central.server.device-heartbeat.url}")
+    private String deviceHeartBeatUrl;
+
+    private static final String DEVICE_HEARTBEAT_SYNC = "DEVICE_HEARTBEAT_SYNC";
+    private static final String SOURCE_SCHEDULER = "DeviceHeartBeatSyncScheduler";
+
+    @Scheduled(fixedDelayString = "${device.heartbeat.sync.delay}")
+    public void scheduleDeviceHeartBeatSync() 
+    {
+        log.info("[DeviceHeartBeatSyncScheduler] Triggered at {}", LocalDateTime.now());
+        LocalDateTime schedulerStartTime = LocalDateTime.now();
+        
+        try 
+        {
+            processReceivedRecords(schedulerStartTime);
+        } catch (CentralServerUnavailableException ex) {
+            log.warn("[DeviceHeartBeatSyncScheduler] Central server unavailable during RECEIVED phase. Skipping FAILED phase.");
+            return;
+        }
+
+        try 
+        {
+            processFailedRecords(schedulerStartTime);
+        } catch (CentralServerUnavailableException ex) {
+            log.warn("[DeviceHeartBeatSyncScheduler] Central server unavailable during FAILED retry phase.");
+        }
+
+        log.info("[DeviceHeartBeatSyncScheduler] Execution finished at {}", LocalDateTime.now());
+    }
+
+    private void processReceivedRecords(LocalDateTime cutoff)
+    {
+        log.info("[DeviceHeartBeatSyncScheduler] Processing RECEIVED records");
+        List<SyncHeartbeatInboxDevice> batch = deviceHeartBeatSchedulerService.fetchByStatus(ProcessingStatus.RECEIVED,
+                        											cutoff,
+                        											DEVICE_HEARTBEAT_SYNC);
+
+        while (!batch.isEmpty())
+        {
+            log.info("[DeviceHeartBeatSyncScheduler] Processing {} RECEIVED records", batch.size());
+            for (SyncHeartbeatInboxDevice inbox : batch) 
+            {
+                processInboxRecord(inbox);
+            }
+            batch = deviceHeartBeatSchedulerService.fetchByStatus( ProcessingStatus.RECEIVED,cutoff,
+                    											DEVICE_HEARTBEAT_SYNC);
+        }
+        log.info("[DeviceHeartBeatSyncScheduler] RECEIVED processing complete.");
+    }
+
+    private void processFailedRecords(LocalDateTime cutoff) 
+    {
+        log.info("[DeviceHeartBeatSyncScheduler] Processing FAILED records");
+        List<SyncHeartbeatInboxDevice> batch = deviceHeartBeatSchedulerService.fetchByStatus( ProcessingStatus.FAILED,
+                        									cutoff,
+                        									DEVICE_HEARTBEAT_SYNC);
+        if (batch.isEmpty()) 
+        {
+            log.info("[DeviceHeartBeatSyncScheduler] No FAILED records found.");
+            return;
+        }
+
+        log.info("[DeviceHeartBeatSyncScheduler] Retrying {} FAILED records", batch.size());
+        
+        for (SyncHeartbeatInboxDevice inbox : batch) 
+        {
+            processInboxRecord(inbox);
+        }
+        log.info("[DeviceHeartBeatSyncScheduler] FAILED retry completed.");
+    }
+
+    private void processInboxRecord(SyncHeartbeatInboxDevice inbox) 
+    {
+        log.info("[DeviceHeartBeatSyncScheduler] Processing SyncId={}", inbox.getSyncId());
+        SyncHeartbeatOutboxCentral outbox = null;
+        try 
+        {
+            DeviceHeartBeatRequestDTO payload =objectMapper.treeToValue( inbox.getPayload().getPayloadData(),
+            										DeviceHeartBeatRequestDTO.class);
+            outbox = deviceHeartBeatSchedulerService.createOutboxEntry(inbox,SOURCE_SCHEDULER);
+
+            DeviceHeartBeatCentralRequest request = DeviceHeartBeatCentralRequest.builder()
+                            .syncId(inbox.getSyncId())
+                            .payload(payload)
+                            .build();
+
+            DeviceHeartBeatResponseDTO response =pushToCentralServer(request, outbox);
+            
+            deviceHeartBeatSchedulerService.handleCentralResponse(inbox,outbox,response,SOURCE_SCHEDULER);
+        }
+        catch (CentralServerUnavailableException ex) 
+        {
+            log.error("[DeviceHeartBeatSyncScheduler] Central unavailable for SyncId={}",inbox.getSyncId(),ex);
+            if (outbox != null)
+            {
+                syncIngestionService.markCentralOutboxFailed( outbox.getSyncId(), ex.getMessage());
+            }
+            throw ex;
+        }
+        catch (Exception ex) 
+        {
+            log.error("[DeviceHeartBeatSyncScheduler] Permanent failure for SyncId={}", inbox.getSyncId(), ex);
+            if (outbox != null) 
+            {
+                syncIngestionService.markCentralOutboxFailed(  outbox.getSyncId(), ex.getMessage());
+            }
+            deviceHeartBeatSchedulerService.markInboxFailed(inbox.getSyncId(),ex.getMessage());
+        }
+
+    }
+
+    private DeviceHeartBeatResponseDTO pushToCentralServer( DeviceHeartBeatCentralRequest req, SyncHeartbeatOutboxCentral outbox)
+    {
+        try
+        {
+//            HttpHeaders headers = new HttpHeaders();
+//            headers.setContentType(MediaType.APPLICATION_JSON);
+//            HttpEntity<DeviceHeartBeatRequestDTO> request =new HttpEntity<>(req.getPayload(), headers);
+//            ResponseEntity<DeviceHeartBeatResponseDTO> response = restTemplate.exchange(
+//												                            deviceHeartBeatUrl,
+//												                            HttpMethod.POST,
+//												                            request,
+//												                            DeviceHeartBeatResponseDTO.class);
+            ResponseEntity<DeviceHeartBeatResponseDTO> response = signedRestClient.post(
+            		deviceHeartBeatUrl,
+                    req.getPayload(),
+                    DeviceHeartBeatResponseDTO.class,
+                    KeySource.CENTRAL,
+                    outbox.getSecretKeyVersion());
+//                    outbox.getIv());
+            if (response.getBody() == null) 
+            {
+                throw new CentralServerUnavailableException("Central server returned null response for SyncId="
+                                + req.getSyncId());
+            }
+            return response.getBody();
+
+        }
+        catch (HttpClientErrorException ex) 
+        {
+            log.error("[DeviceHeartBeatSyncScheduler] 4xx error SyncId={} status={} body={}",
+                    req.getSyncId(),
+                    ex.getStatusCode(),
+                    ex.getResponseBodyAsString());
+
+            throw new IllegalStateException( "Central rejected request", ex);
+        }
+        catch (HttpServerErrorException ex) 
+        {
+            log.error("[DeviceHeartBeatSyncScheduler] 5xx error SyncId={}",req.getSyncId(), ex);
+            throw new CentralServerUnavailableException("Central server error",  ex);
+        }
+        catch (ResourceAccessException ex) {
+
+            log.error("[DeviceHeartBeatSyncScheduler] Unable to reach central server SyncId={}",  req.getSyncId(), ex);
+            throw new CentralServerUnavailableException("Central server unreachable",  ex);                    
+        }
+        catch (CentralServerUnavailableException ex) {
+            throw ex;
+        }
+        catch (Exception ex) {
+            log.error("[DeviceHeartBeatSyncScheduler] Unexpected error SyncId={}",req.getSyncId(), ex);
+            throw new CentralServerUnavailableException( "Unexpected sync error",  ex);
+        }
+
+    }
+
+}

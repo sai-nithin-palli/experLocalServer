@@ -1,0 +1,19 @@
+package com.dgca.bcas.enums;
+
+public enum PunchMode {
+      IN(1),
+      OUT(0);
+      
+      private final int value;
+
+      PunchMode(int value) { this.value = value; }
+
+      public int getValue() { return value; }
+
+      public static PunchMode fromValue(int value) {
+          for (PunchMode s : values()) {
+              if (s.value == value) return s;
+          }
+          throw new IllegalArgumentException("Unknown status value: " + value);
+      }
+}

@@ -1,0 +1,50 @@
+//package com.dgca.bcas.controller;
+//
+//import com.dgca.bcas.dto.request.AirportSyncRequestDTO;
+//import com.dgca.bcas.dto.response.ApiResponseDTO;
+//import com.dgca.bcas.dto.response.AirportTreeResponseDTO;
+//import com.dgca.bcas.service.AirportService;
+//import com.dgca.bcas.service.AirportSyncService;
+//import com.dgca.bcas.service.SyncIngestionService;
+//
+//import jakarta.validation.Valid;
+//import lombok.RequiredArgsConstructor;
+//import lombok.extern.slf4j.Slf4j;
+//import org.springframework.http.ResponseEntity;
+//import org.springframework.web.bind.annotation.*;
+//
+//@Slf4j
+//@RestController
+//@RequiredArgsConstructor
+//public class AirportController {
+//
+//    private final AirportSyncService airportSyncService;
+//
+//    @PostMapping("/syncAirportData")
+//    public ResponseEntity<ApiResponseDTO<Void>> syncAirportData(
+//            @Valid @RequestBody AirportSyncRequestDTO request)
+//    {
+//        log.info("REQUEST → syncAirportData | airportCode={} | txnType={}",
+//                request.getAirportCode(), request.getTransactionType());
+//        airportSyncService.syncAirportData(request);
+//        log.info("RESPONSE → syncAirportData | airportCode={} | status=SUCCESS",
+//                request.getAirportCode());
+//
+//        return ResponseEntity.ok(
+//                ApiResponseDTO.success("Airport sync processed successfully.", null)
+//        );
+//    }
+//
+//    @GetMapping("/getAirportData/{airportCode}")
+//    public ResponseEntity<ApiResponseDTO<AirportTreeResponseDTO>> getAirportData(
+//            @PathVariable String airportCode)
+//    {
+//        log.info("REQUEST → getAirportData | airportCode={}", airportCode);
+//        AirportTreeResponseDTO tree = airportSyncService.getAirportTree(airportCode);
+//        log.info("RESPONSE → getAirportData | airportCode={} | status=SUCCESS", airportCode);
+//
+//        return ResponseEntity.ok(
+//                ApiResponseDTO.success("Airport data fetched successfully.", tree)
+//        );
+//    }
+//}

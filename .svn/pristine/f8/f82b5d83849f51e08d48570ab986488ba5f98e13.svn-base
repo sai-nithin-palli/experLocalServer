@@ -1,0 +1,27 @@
+//// AirportSyncRequestDTO.java
+//package com.dgca.bcas.dto.request;
+//
+//import java.util.List;
+//
+//import jakarta.validation.Valid;
+//import jakarta.validation.constraints.NotBlank;
+//import jakarta.validation.constraints.Pattern;
+//import lombok.AllArgsConstructor;
+//import lombok.Data;
+//import lombok.NoArgsConstructor;
+//
+//@Data
+//@NoArgsConstructor
+//@AllArgsConstructor
+//public class AirportSyncRequestDTO {
+//
+//    @NotBlank(message = "Airport code is required")
+//    private String airportCode;
+//
+//    @NotBlank(message = "Transaction type is required")
+//    @Pattern(regexp = "ADD|UPDATE|DELETE", message = "transactionType must be ADD, UPDATE, or DELETE")
+//    private String transactionType;
+//
+//    @Valid
+//    private List<TerminalSyncDTO> terminals;
+//}

@@ -1,0 +1,12 @@
+//package com.dgca.bcas.repository;
+//
+//import java.util.Optional;
+//
+//import org.springframework.data.jpa.repository.JpaRepository;
+//
+//import com.dgca.bcas.entity.device.DeviceMaster;
+//
+//public interface DeviceMasterRepository extends JpaRepository<DeviceMaster, String> 
+//{
+//	   Optional<DeviceMaster> findByDeviceId(String deviceId);
+//}

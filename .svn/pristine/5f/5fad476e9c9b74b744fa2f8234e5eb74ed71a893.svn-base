@@ -1,0 +1,308 @@
+//package com.dgca.bcas.controller;
+//
+//import org.springframework.beans.factory.annotation.Value;
+//import org.springframework.http.HttpStatus;
+//import org.springframework.http.ResponseEntity;
+//import org.springframework.web.bind.annotation.PostMapping;
+//import org.springframework.web.bind.annotation.RequestBody;
+//import org.springframework.web.bind.annotation.RequestMapping;
+//import org.springframework.web.bind.annotation.RestController;
+//
+//import com.dgca.bcas.dto.request.AccessLogCentralRequest;
+//import com.dgca.bcas.dto.response.AccessLogCentralSyncResponse;
+//
+//import lombok.extern.slf4j.Slf4j;
+//
+//@RestController
+//@RequestMapping("/mock-central")
+//@Slf4j
+//public class MockCentralController {
+//
+//    @Value("${mock.central.mode:SUCCESS}")
+//    private String mode;
+//
+//    @PostMapping("/access-logs")
+//    public ResponseEntity<AccessLogCentralSyncResponse> sync(
+//            @RequestBody AccessLogCentralRequest request) {
+//
+//        log.info("Mock Central Received SyncId={} Mode={}",
+//                request.getSyncId(), mode);
+//
+//        switch (mode.toUpperCase()) {
+//
+//            case "SUCCESS":
+//                return ResponseEntity.ok(
+//                        AccessLogCentralSyncResponse.builder()
+//                                .status("SUCCESS")
+//                                .errorMessage(null)
+//                                .build()
+//                );
+//
+//            case "FAILED":
+//                return ResponseEntity.ok(
+//                        AccessLogCentralSyncResponse.builder()
+//                                .status("FAILED")
+//                                .errorMessage("Mock validation failure")
+//                                .build()
+//                );
+//
+//            case "400":
+//                return ResponseEntity.badRequest().build();
+//
+//            case "500":
+//                return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+//                        .build();
+//
+//            case "NULL":
+//                return ResponseEntity.ok(null);
+//
+//            case "TIMEOUT":
+//                try {
+//                    Thread.sleep(120000);
+//                } catch (InterruptedException e) {
+//                    Thread.currentThread().interrupt();
+//                }
+//
+//                return ResponseEntity.ok(
+//                        AccessLogCentralSyncResponse.builder()
+//                                .status("SUCCESS")
+//                                .build()
+//                );
+//
+//            default:
+//                return ResponseEntity.ok(
+//                        AccessLogCentralSyncResponse.builder()
+//                                .status("SUCCESS")
+//                                .build()
+//                );
+//        }
+//    }
+//}
+//
+//// To test the functionality of central server aep sending api
+////@RestController
+////@RequestMapping("/mock")
+////@RequiredArgsConstructor
+////@Slf4j
+////public class MockCentralController {
+////
+////    private final RestTemplate restTemplate;
+////    private final ObjectMapper objectMapper;
+////    private final CentralSignatureGenerator signatureGenerator;
+////    public static final String CENTRAL_PRIVATE_KEY = "MIIEvwIBADANBgkqhkiG9w0BAQEFAASCBKkwggSlAgEAAoIBAQDDcSB4DyhCOT3vs5i7VWwfyM4434Q3lqRXu95KoNq6UCiu/WcqaKcCZZyz/YzMLm2DtBG1W4hXJg0qMaZJqVlDfGfG133CYHZvK9jVzHHR5CUgdUPCH8n4jSA8jUDtWdrLMwKyOeWqp7Mk8BP1iFZrTvO6hCtkc4FX0lXrssjWdIAmz2LwZNH8AhbhMs+pxq735mmbvZXoeyU1VPdCEFtB2VbrrBBHQ86CMaB+xZUfZntoergnWJ+DOhJ/oLhCJ0U5W+AynLs9fsz1X5PAil5BIYkQCE7UxSniwMvOVOkdiKLHzVqQsVqn3RO197abvrEBoEXb6a7KWkYFkaN3TW39AgMBAAECggEAR1BcmiJhvMRZUsE0Pkr9sJ1bjkoU2xnHLtI42v9VwH0mUy/YuJNGOWwtYUnn2cspH9ERUx0qoy4ZyKckN6WpEiRvU5Fm7Im5PXiA3waCE6XNXEodptRlpKGOPToHknPij5m15qWUpZAaoKRPjByq9+3vpkO696Tj8dEok+ABQ6rMj0GjMVF61hySe2PDvJl9W/Ik2FgTouuRVx7bTPmaXVsGvVcypIdzFWM4H2ZmmapWs9gU70zc0NM3XLYbYfQJ0I7DkPf875DmaPMJmYfGqE2+kjMoH/Fe1NqmDdgbEJcaovb+VQjoaGlyp2dmQhuh0Qixr/Z+ZFuZ8mBaepXpGwKBgQDX8yR1UWvS1wuMhfZJVCiTuHOJEM52Y4ZkMw41vOJt2ErXiGgnbIcEc5WbqjiJhal+1VDM5tbCtPRulroImv9pDUXpqmVUfMqtv2+Xi7iaIT5ceoZ0mw2MCOzPDcOANiqCi9VcpgJEFHAZJG6fXe7sNem2D/2/2w2WzmJMhyl0owKBgQDnsE/pp7jrMbVooUG/X5vIqbLErrN+vhqWv3Z7FNxnPQ+5mrVb0NFsJaIZbma1tiwJ+HQq5rw3MYqeF50ifM58AYP5ZKylc+wFBvq7k/gP5/rzrO2J1rL3s/gbmXcifObz4FXy25/a8FlL5drW9jHUYtxGIHAIRpL851/C0MUc3wKBgQCR3C7h9w7nKE0qq0lBGlEWBd4z1GA/4tVhVILilSQzoYZbskz3Y/yGazPAIudxLBDiFF8xJzIj7Wm0UKZzLY4afNaeD3PF70xOsyFCsSMNKCsg97ldhWVPErAw4lEMhomMB7sjixW4uj1FHjCCAEZi0b98M6znK6QwGlKW8ix0FQKBgQC1nZr28PfeveeTbhzo1Bx87rFoxf2EU6bqFoncr5yZ/N6Pwrt5jrYrTVDFGKrAtF3PLwh4/Mf7iAU+KgqOF0GRKWr3mzhOthEEW9U+Jx6j8VfhnePSUg+WZmgN0n319ezgrTESn6Cucgu9mB+0s+aZsykye4j2o8PjJcgGIbryBwKBgQCI5YFbi+oUofPXzvqj50eSvUUBEt3T/Focv7JD3avhABWgDs6hr7N6DsTGs70TM0Q+l3LIgtyV+VD7ol7CqAY44RiunCwFBnYDx0zZfav0FFx2Nz3gXVPrHbZUF8f8EslEWcB2+/RI7KVFg9To+n3KGyxGMsu86p3qJ3sYA2QWHw==";
+////
+////    @PostMapping("/test-aep-signature")
+////    public ResponseEntity<BulkAEPSyncResponseDTO> testAepSignature() throws Exception {
+////
+////        BulkAEPSyncRequestDTO request = buildDummyAepRequest();
+////
+////        String json =
+////                objectMapper.writeValueAsString(request);
+////
+////        log.info("REQUEST JSON = {}", json);
+////
+////        String signature =
+////                signatureGenerator.generateSignature(
+////                        json,
+////                        CENTRAL_PRIVATE_KEY);
+////
+////        HttpHeaders headers = new HttpHeaders();
+////
+////        headers.setContentType(MediaType.APPLICATION_JSON);
+////
+////        headers.add("X-Signature", signature);
+////        headers.add("X-Key-Id", "CENTRAL");
+////        headers.add("X-Key-Version", "1");
+////        headers.add("X-Algorithm", "SHA256withRSA");
+////
+////        HttpEntity<String> entity =
+////                new HttpEntity<>(json, headers);
+////
+////        ResponseEntity<BulkAEPSyncResponseDTO> response =
+////                restTemplate.exchange(
+////                        "http://localhost:8080/BCAS/setBulkAEPData",
+////                        HttpMethod.POST,
+////                        entity,
+////                        BulkAEPSyncResponseDTO.class);
+////
+////        return response;
+////    }
+////
+////    private BulkAEPSyncRequestDTO buildDummyAepRequest() {
+////
+////        AEPSyncRequestDTO aep =
+////                AEPSyncRequestDTO.builder()
+////                        .userId("TEST123")
+////                        .build();
+////
+////        return BulkAEPSyncRequestDTO.builder()
+////                .requestId("REQ-TEST-001")
+////                .vendorId("V001")
+////                .aepList(List.of(aep))
+////                .recordCount(1)
+////                .build();
+////    }
+////}
+//
+//
+////    @PostMapping("/security-logs")
+////    public ResponseEntity<AccessLogCentralSyncResponse> syncSecurityAlert(
+////            @RequestBody AlertsLogCentralRequest request) {
+////
+////        log.info("Mock Central Received Security Alert SyncId={} Mode={}",
+////                request.getSyncId(), mode);
+////
+////        switch (mode.toUpperCase()) {
+////            case "SUCCESS":
+////                return ResponseEntity.ok(
+////                        AccessLogCentralSyncResponse.builder()
+////                                .status("SUCCESS")
+////                                .errorMessage(null)
+////                                .build()
+////                );
+////            case "FAILED":
+////                return ResponseEntity.ok(
+////                        AccessLogCentralSyncResponse.builder()
+////                                .status("FAILED")
+////                                .errorMessage("Mock validation failure")
+////                                .build()
+////                );
+////            case "400":
+////                return ResponseEntity.badRequest().build();
+////            case "500":
+////                return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
+////            case "NULL":
+////                return ResponseEntity.ok(null);
+////            case "TIMEOUT":
+////                try {
+////                    Thread.sleep(120000);
+////                } catch (InterruptedException e) {
+////                    Thread.currentThread().interrupt();
+////                }
+////                return ResponseEntity.ok(
+////                        AccessLogCentralSyncResponse.builder()
+////                                .status("SUCCESS")
+////                                .build()
+////                );
+////            default:
+////                return ResponseEntity.ok(
+////                        AccessLogCentralSyncResponse.builder()
+////                                .status("SUCCESS")
+////                                .build()
+////                );
+////        }
+////    }
+////}
+////    
+////    
+//    
+//    
+//    
+//    
+//
+////    @PostMapping("/security-logs")
+////    public SecurityAlertCentralSyncResponse syncSecurityAlerts(
+////            @RequestBody AlertSyncRequestDTO request) {
+////
+////        switch (mode) {
+////
+////            case "SUCCESS":
+////                return SecurityAlertCentralSyncResponse.builder()
+////                        .status("SUCCESS")
+////                        .failedTxnIds(Collections.emptyList())
+////                        .build();
+////
+////            case "PARTIAL_FAILURE":
+////                return SecurityAlertCentralSyncResponse.builder()
+////                        .status("PARTIAL_FAILURE")
+////                        .failedTxnIds(
+////                                request.getDeviceAlerts().stream()
+////                                        .limit(2)
+////                                        .map(AlertDTO::getTxnId)
+////                                        .filter(Objects::nonNull)
+////                                        .toList()
+////                        )
+////                        .build();
+////
+////            case "NULL_RESPONSE":
+////                return null;
+////
+////            case "SERVER_ERROR":
+////                throw new RuntimeException("Mock central server failure");
+////
+////            case "ALL_FAILED":
+////                return SecurityAlertCentralSyncResponse.builder()
+////                        .status("FAILED")
+////                        .failedTxnIds(
+////                                request.getDeviceAlerts().stream()
+////                                        .map(AlertDTO::getTxnId)
+////                                        .filter(Objects::nonNull)
+////                                        .toList()
+////                        )
+////                        .build();
+////
+////            default:
+////                return SecurityAlertCentralSyncResponse.builder()
+////                        .status("SUCCESS")
+////                        .failedTxnIds(Collections.emptyList())
+////                        .build();
+////        }
+//    
+////
+////
+////
+//////@RestController
+//////@RequestMapping("/mock-central")
+//////@Slf4j
+//////public class MockCentralController {
+//////
+//////    @Value("${mock.central.mode:SUCCESS}")
+//////    private String mode;
+//////
+//////    @PostMapping("/access-logs")
+//////    public AccessLogCentralSyncResponse syncLogs(
+//////            @RequestBody AccessLogDTO request) {
+//////
+//////        log.info("Received {} logs", request.getLogs().size());
+//////
+//////        switch (mode) {
+//////
+//////            case "SUCCESS":
+//////                return AccessLogCentralSyncResponse.builder()
+//////                        .failedTxnIds(Collections.emptyList())
+//////                        .build();
+//////
+//////            case "PARTIAL_FAILURE":
+//////                return AccessLogCentralSyncResponse.builder()
+//////                        .failedTxnIds(
+//////                                request.getLogs().stream()
+//////                                        .limit(2)
+//////                                        .map(LogDTO::getTxnId)
+//////                                        .toList()
+//////                        )
+//////                        .build();
+//////
+//////            case "NULL_RESPONSE":
+//////                return null;
+//////
+//////            case "SERVER_ERROR":
+//////                throw new RuntimeException("Mock server failure");
+//////
+//////            case "ALL_FAILED":
+//////                return AccessLogCentralSyncResponse.builder()
+//////                        .failedTxnIds(
+//////                                request.getLogs().stream()
+//////                                        .map(LogDTO::getTxnId)
+//////                                        .toList()
+//////                        )
+//////                        .build();
+//////
+//////            default:
+//////                return AccessLogCentralSyncResponse.builder()
+//////                        .failedTxnIds(Collections.emptyList())
+//////                        .build();
+//////        }
+//////    }
+//////}
+//
+//

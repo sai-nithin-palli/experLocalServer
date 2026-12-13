@@ -1,0 +1,11 @@
+package com.dgca.bcas.repository;
+
+import java.util.Optional;
+
+import org.springframework.data.jpa.repository.JpaRepository;
+
+import com.dgca.bcas.entity.sync.SyncOutboxDevice;
+
+public interface SyncOutboxDeviceRepository extends JpaRepository<SyncOutboxDevice, Long> {
+	Optional<SyncOutboxDevice> findByEntityIdAndEntityType(Long entityId, String entityType);
+}
