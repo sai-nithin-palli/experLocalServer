@@ -1,0 +1,371 @@
+====================================================================================================
+ EXECUTION PLAN - SEND RIGHT AFTER THE API ANSWERS (X ATTEMPTS IN A BACKGROUND THREAD)
+ Project : experLocalServer (copy of LocalSonarUpToDate main, commit c8eda88)
+ Status  : PLAN ONLY - no code changed yet
+====================================================================================================
+
+----------------------------------------------------------------------------------------------------
+ 1. THE REQUIREMENT IN ONE PARAGRAPH
+----------------------------------------------------------------------------------------------------
+Today: an API stores the record (payload + inbox row) and answers the caller. The record leaves
+only when its scheduler runs (every 30 s - 30 min).
+
+New: the API still stores the record and answers the caller exactly as today. Right after that, a
+background thread tries to send THAT record to its destination using the SAME scheduler code, at
+most X times (X configurable). The first success stops the attempts. If all X attempts fail, the
+thread gives up and the record is left exactly as the scheduler expects it, so the scheduler
+picks it up on its next run as it does today.
+
+The schedulers stay, unchanged in what they do. Nothing in the API request/response changes.
+No schema change.
+
+----------------------------------------------------------------------------------------------------
+ 2. WHICH APIs, WHICH SCHEDULER, WHICH TABLE
+----------------------------------------------------------------------------------------------------
+ API (caller)                         stored in (entity_type)                          sent by (scheduler)                 to
+ /syncDeviceAccessLogs     (Vendor)   sync_access_inbox_device    ACCESS_LOG_SYNC                AccessLogSyncScheduler           Central
+ /syncDeviceAlerts         (Vendor)   sync_inbox_device           DEVICE_SECURITY_ALERT_SYNC     SecurityAlertSyncScheduler       Central
+ /updateAEPDeviceSyncStatus(Vendor)   sync_inbox_device           UPDATE_AEP_DEVICE_SYNC_STATUS  UpdateDeviceStatusScheduler      Central
+ /setDeviceKeySyncStatus   (Vendor)   sync_inbox_device           DEVICE_KEY_SYNC_STATUS         SetDeviceKeySyncStatusScheduler  Central
+ /syncDeviceHeartBeat      (Vendor)   sync_heartbeat_inbox_device DEVICE_HEARTBEAT_SYNC          DeviceHeartBeatSyncScheduler     Central
+ /setBulkAEPData           (Central)  sync_inbox_central          AEP_SYNC                       AEPSyncScheduler                 Vendor
+ /setDeviceDetails         (Central)  sync_inbox_central          DEVICE_SYNC                    DeviceSyncSchedular              Vendor
+ /syncAirportDetails       (Central)  sync_inbox_central          AIRPORT_DETAILS_SYNC           AirportSyncScheduler             Vendor
+ /setEncryptionKey  (Central/Vendor)  key_sync_outbox             (status READY)                 KeySyncScheduler                 peer(s)
+ /addKey            (admin, local)    key_sync_outbox for Loc_Public only                        KeySyncScheduler                 Central + Vendor
+
+Not in scope (no API in front of them): TerminalHeartBeatScheduler and the 3 cleanup schedulers.
+
+All 8 data schedulers already have the same shape:
+    scheduleX()  ->  processReceivedRecords()  ->  processInboxRecord(inbox)   (RECEIVED rows)
+                 ->  processFailedRecords()    ->  processInboxRecord(inbox)   (FAILED rows)
+processInboxRecord(inbox) is the "send one record" code: key pre-check, outbox row, signed POST,
+handle the answer, mark inbox/outbox. It throws CentralServerUnavailableException /
+DeviceUnavailableException when the destination is down. THIS is the code the new thread reuses.
+
+----------------------------------------------------------------------------------------------------
+ 3. THE DESIGN (AND WHY THIS WAY)
+----------------------------------------------------------------------------------------------------
+ 3.1 Flow of one request
+
+   Caller --POST--> Controller -> Service -> SyncIngestionService.processX()  (@Transactional)
+                                               saves payload + inbox row
+                                               publishes InboxSavedEvent(entityType, syncId)   <- NEW, 1 line
+                                             transaction COMMITS
+   Caller <--200 SUCCESS-- (unchanged response)
+                                             AFTER COMMIT, on a pool thread (api-sync-1..n):
+                                             ApiTriggeredSyncListener.onInboxSaved(event)       <- NEW
+                                               wait initial-delay-ms
+                                               attempt 1..X:
+                                                  sent = <scheduler>.sendNow(syncId)            <- NEW small method
+                                                  sent -> log, STOP
+                                                  not sent -> wait retry-delay-ms
+                                               after X: log "left for scheduler", STOP
+   Scheduler (unchanged timing) still runs and sends anything not yet synced.
+
+ 3.2 Why a Spring event + @TransactionalEventListener(AFTER_COMMIT) + @Async
+   - The thread must only start AFTER the inbox row is committed, otherwise it cannot see the row
+     (or would send a row that is then rolled back). AFTER_COMMIT guarantees that; if the
+     transaction rolls back, no event is delivered and nothing is sent.
+   - The ingestion methods return response DTOs, not the syncId. Publishing the event inside them
+     (where savedInbox.getSyncId() is known) avoids changing any method signature or controller.
+   - The idempotency branch ("already processed") returns early and publishes nothing, so a
+     duplicate request never triggers a second send.
+   - @Async hands the work to a separate pool, so the API thread returns at once. The configurable
+     initial delay (default 1000 ms) makes sure the caller already has its answer before our first
+     outbound call starts.
+   Rejected alternatives:
+   - "new Thread()" / CompletableFuture in the controller: no commit guarantee, unbounded threads,
+     needs the syncId the controller does not have.
+   - Triggering the whole scheduler run from the API: sends unrelated records, and two runs of the
+     same scheduler at once would double-send.
+
+ 3.3 THE CRITICAL PART - never send the same record twice
+   Today only ONE thread sends records (all @Scheduled jobs share the single scheduling thread).
+   After this change the API thread and the scheduler can see the same RECEIVED row at the same
+   moment. Without protection both would POST it -> duplicate at Central / Vendor.
+
+   Fix: a short "claim" using the PROCESSING value that already exists in ProcessingStatus
+   (PROCESSING(2) - currently never used, verified with grep). No schema change.
+
+   claim   : UPDATE <inbox> SET processing_status = PROCESSING, updated_at = now
+              WHERE sync_id = :id AND is_synced = false AND processing_status IN (RECEIVED, FAILED)
+             -> returns 1 only for the ONE thread that wins; the database row lock decides.
+   release : UPDATE <inbox> SET processing_status = RECEIVED, updated_at = now
+              WHERE sync_id = :id AND processing_status = PROCESSING
+             used when the send could not happen (key not ready / destination down).
+   success / permanent failure paths already set PROCESSED / FAILED, which ends the claim.
+
+   - Both the scheduler and the API thread go through the same claim, because the claim is put at
+     the top of the existing processInboxRecord(). The loser skips the record.
+   - The scheduler's fetch queries already filter processing_status = RECEIVED or FAILED, so a
+     claimed row is not even fetched.
+   - Stale claims (JVM killed mid-send): at the start of every scheduler run, rows of that
+     entity_type that are PROCESSING with updated_at older than sync.claim.timeout-minutes
+     (default 5) go back to RECEIVED. 5 min is far above the longest send (connect 5 s + read 15 s).
+   - Partitioned inbox tables (db/deletingProcess): PROCESSING rows are is_synced = false, so they
+     stay in the _unsynced partition. Nothing to change there.
+
+   Key sync uses the same idea on key_sync_outbox: KeySyncStatus.PROCESSING already exists;
+   claim READY/FAILED -> PROCESSING, release -> back to its previous status (READY or FAILED).
+
+ 3.4 Thread pool (bounded, so a burst or an outage can never exhaust the server)
+   Bean "apiSyncExecutor" (ThreadPoolTaskExecutor):
+     core 2, max 4, queue 500 (all configurable), thread names "api-sync-".
+     When the queue is full the task is rejected: we catch it, log one WARN
+     "queue full - SyncId=.. left for scheduler" and do nothing else. The record is safe in the
+     database and the scheduler sends it. The API answer is never affected.
+     TaskDecorator copies the logging MDC (requestId / flow) into the thread, so the background
+     lines carry the same requestId as the API call in the flow logs.
+     Shutdown: waitForTasksToCompleteOnShutdown=true, awaitTermination 30 s. Anything cut off is
+     left RECEIVED (or PROCESSING -> released by the stale-claim reset).
+   DB connections: max 4 extra concurrent users on Hikari's default 10 - fine; documented.
+
+ 3.5 Attempt rules
+   attempt = one call of sendNow(syncId)
+   sendNow returns true  -> record is synced (or already synced / deleted / sent by the scheduler)
+                         -> STOP, remaining attempts skipped
+   sendNow returns false -> any of: destination down (5xx/timeout), vendor/central answered
+                            FAILURE or 4xx, key pre-check said "not yet", someone else holds the claim
+                         -> wait retry-delay-ms, next attempt
+   After X attempts      -> stop; the row is RECEIVED or FAILED exactly like after a scheduler run;
+                            the scheduler's RECEIVED or FAILED phase takes it.
+   Every attempt that reaches the destination creates an outbox row, exactly like a scheduler
+   retry does today (same audit trail).
+
+----------------------------------------------------------------------------------------------------
+ 4. CONFIGURATION  (append at the end of application.properties)
+----------------------------------------------------------------------------------------------------
+#Send right after the API answers (background thread, same code as the schedulers).
+#Records not sent after max-attempts are left for the schedulers. false = behave exactly as before.
+api.sync.immediate.enabled=true
+api.sync.immediate.max-attempts=3
+api.sync.immediate.initial-delay-ms=1000
+api.sync.immediate.retry-delay-ms=5000
+#Comma list of entity types to send immediately; empty = all of them.
+api.sync.immediate.entity-types=
+api.sync.immediate.pool.core-size=2
+api.sync.immediate.pool.max-size=4
+api.sync.immediate.queue-capacity=500
+#A claim older than this is treated as abandoned (server stopped mid-send) and released.
+sync.claim.timeout-minutes=5
+
+Every @Value gets a default (e.g. ${api.sync.immediate.max-attempts:3}), so the office server
+starts even if its external application.properties is not updated yet - it then runs with the
+defaults. Kill switch: api.sync.immediate.enabled=false (no thread is started at all).
+entity-types lets you keep high-volume flows (e.g. DEVICE_HEARTBEAT_SYNC) on scheduler-only.
+
+----------------------------------------------------------------------------------------------------
+ 5. FILE-BY-FILE CHANGES  (minimal, same style as today, new code appended at the end of files)
+----------------------------------------------------------------------------------------------------
+ 5.1 NEW FILES (4)
+
+ config/ApiSyncAsyncConfig.java
+     @Configuration @EnableAsync
+     @Bean("apiSyncExecutor") ThreadPoolTaskExecutor  - sizes from the properties above,
+     setThreadNamePrefix("api-sync-"), setTaskDecorator(<copies MDC.getCopyOfContextMap()>),
+     setWaitForTasksToCompleteOnShutdown(true), setAwaitTerminationSeconds(30).
+     (No @EnableAsync exists today; adding it here affects nothing else - verified no @Async in
+     the code.)
+
+ event/InboxSavedEvent.java            (new package com.dgca.bcas.event)
+     public record InboxSavedEvent(String entityType, Long syncId) {}
+     - same style as the existing record OwnKeyDetails.
+
+ event/KeySyncReadyEvent.java
+     public record KeySyncReadyEvent(Long syncId) {}
+
+ scheduler/ApiTriggeredSyncListener.java
+     @Component @RequiredArgsConstructor, logger FlowLoggers per flow (via LogContext) .
+     Fields: the 9 schedulers, the @Value properties.
+     @Async("apiSyncExecutor")
+     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+     public void onInboxSaved(InboxSavedEvent event)
+         if (!enabled || !isEntityTypeEnabled(event.entityType())) return;
+         sleep(initialDelayMs);
+         for (int attempt = 1; attempt <= maxAttempts; attempt++) {
+             if (sendOnce(event.entityType(), event.syncId())) { log "sent on attempt n"; return; }
+             if (attempt < maxAttempts) sleep(retryDelayMs);
+         }
+         log.info("SyncId={} not sent after {} attempts - left for the scheduler", ...);
+
+     private boolean sendOnce(String entityType, Long syncId) - plain switch, no lambdas:
+         switch (entityType) {
+             case "ACCESS_LOG_SYNC":               return accessLogSyncScheduler.sendNow(syncId);
+             case "DEVICE_SECURITY_ALERT_SYNC":    return securityAlertSyncScheduler.sendNow(syncId);
+             case "UPDATE_AEP_DEVICE_SYNC_STATUS": return updateDeviceStatusScheduler.sendNow(syncId);
+             case "DEVICE_KEY_SYNC_STATUS":        return setDeviceKeySyncStatusScheduler.sendNow(syncId);
+             case "DEVICE_HEARTBEAT_SYNC":         return deviceHeartBeatSyncScheduler.sendNow(syncId);
+             case "AEP_SYNC":                      return aepSyncScheduler.sendNow(syncId);
+             case "DEVICE_SYNC":                   return deviceSyncSchedular.sendNow(syncId);
+             case "AIRPORT_DETAILS_SYNC":          return airportSyncScheduler.sendNow(syncId);
+             default: log.warn("No sender for {}", entityType); return true;   // stop, scheduler-only
+         }
+         wrapped in try/catch(Exception) -> log, return false (an attempt must never kill the loop).
+
+     @Async("apiSyncExecutor")
+     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+     public void onKeySyncReady(KeySyncReadyEvent event) - same loop with keySyncScheduler.sendNow.
+
+     sleep(): Thread.sleep; on InterruptedException restore the interrupt flag and return
+     (shutdown) - the record stays for the scheduler.
+     Queue full: ApiSyncAsyncConfig gives the executor a RejectedExecutionHandler that only logs
+     "queue full - left for scheduler" and does not throw. So no exception can ever reach the API
+     thread, and the record simply waits for its scheduler.
+
+ 5.2 CHANGED FILES
+
+ service/SyncIngestionService.java
+     + private final ApplicationEventPublisher applicationEventPublisher;   (constructor-injected)
+     + one line after each inbox save, inside the existing @Transactional methods:
+         processAccessLogSync          -> new InboxSavedEvent(ACCESS_LOG_SYNC, savedInbox.getSyncId())
+         processSecurityAlertSync      -> DEVICE_SECURITY_ALERT_SYNC
+         processUpdateDeviceSyncStatus -> UPDATE_AEP_DEVICE_SYNC_STATUS
+         processSetDeviceKeySyncStatus -> DEVICE_KEY_SYNC_STATUS
+         processDeviceHeartBeat        -> DEVICE_HEARTBEAT_SYNC
+         processDeviceSync             -> DEVICE_SYNC
+         savePayloadAndInbox (AEP)     -> entityType argument (AEP_SYNC)
+         processAirportDetailsSync     -> AIRPORT_DETAILS_SYNC
+       Never in the idempotency branches. Nothing else in these methods changes.
+
+ service/KeySyncOutboxService.java
+     + ApplicationEventPublisher; createRecord() publishes KeySyncReadyEvent(saved.getSyncId())
+       (callers storeKey / saveKey are @Transactional, so AFTER_COMMIT applies).
+
+ repository - 4 inbox repositories + KeySyncOutboxRepository, 4 small methods each, same
+ @Modifying(clearAutomatically = true, flushAutomatically = true) style as the cleanup deletes:
+     int claimForSend(syncId, PROCESSING, List.of(RECEIVED, FAILED), now)
+     int releaseClaim(syncId, PROCESSING, RECEIVED, now)
+     int releaseStaleClaims(entityType, PROCESSING, RECEIVED, staleBefore, now)
+     Optional<X> findForSendBySyncId(syncId)   - JOIN FETCH payload p JOIN FETCH p.encryptionKey,
+                                                 same fetches as fetchByStatusAndEntityType, so
+                                                 processInboxRecord works outside a transaction
+                                                 exactly as it does for scheduler batches.
+   SyncAccessInboxDeviceRepository, SyncInboxDeviceRepository (3 flows share it),
+   SyncHeartbeatInboxDeviceRepository, SyncInboxCentralRepository (3 flows share it),
+   KeySyncOutboxRepository (claim READY/FAILED -> PROCESSING).
+
+ services used by the schedulers - thin @Transactional wrappers, same as fetchByStatus today:
+     AccessLogService, SecurityAlertService, UpdateDeviceStatusSchedulerService,
+     SetDeviceKeySyncStatusSchedulerService, DeviceHeartBeatSchedulerService, AEPService,
+     KeySyncStateService:
+       boolean claimForSend(Long syncId)
+       void    releaseClaim(Long syncId)
+       int     releaseStaleClaims(String entityType, LocalDateTime staleBefore)
+       X       findForSend(Long syncId)
+       boolean isSynced(Long syncId)
+
+ schedulers - the 8 data schedulers + KeySyncScheduler, same 3 small edits in each:
+   (a) top of scheduleX(): service.releaseStaleClaims(ENTITY, now - claimTimeout)   (1 line)
+   (b) processInboxRecord(inbox):
+         first line : if (!service.claimForSend(inbox.getSyncId())) { log debug "claimed by
+                      another thread"; return true; }
+         pre-check "defer" branch (return false): service.releaseClaim(syncId) before returning
+         destination-down catch (rethrow branch):  service.releaseClaim(syncId) before rethrow
+         success / permanent failure: unchanged (they already set PROCESSED / FAILED)
+   (c) new public method at the END of the class:
+         public boolean sendNow(Long syncId) {
+             X inbox = service.findForSend(syncId);
+             if (inbox == null || inbox.isSynced()) return true;
+             try {
+                 processInboxRecord(inbox);
+             } catch (CentralServerUnavailableException ex) {      // DeviceUnavailableException
+                 log.warn("[...] destination unavailable for SyncId={}", syncId);   // for vendor flows
+                 return false;
+             }
+             return service.isSynced(syncId);
+         }
+   No other line of the schedulers changes; batch loops, timings and error handling stay as is.
+
+ application.properties - the block from section 4, appended at the end.
+
+ NOT changed: controllers, DTOs, response bodies, filters (SignatureVerificationFilter,
+ RequestLoggingFilter), entities, schema, cleanup schedulers, TerminalHeartBeatScheduler, mocks.
+
+----------------------------------------------------------------------------------------------------
+ 6. EDGE CASES (and what happens)
+----------------------------------------------------------------------------------------------------
+ - Destination down for a long time: each API call makes at most X attempts in the pool, then
+   stops; the queue bound protects the server; the scheduler keeps retrying as today.
+ - Same requestId sent twice: idempotency branch -> no event -> no second send.
+ - Scheduler and thread hit the same row: claim decides; exactly one sends (test T6).
+ - Server stopped while a thread holds a claim: row stays PROCESSING until the next scheduler run
+   older than claim timeout -> back to RECEIVED -> sent. Nothing lost, nothing doubled.
+ - key.destination.validation.enabled=true and key not delivered yet: pre-check defers, claim
+   released, attempt counted; scheduler continues to defer exactly as today.
+ - Keys before data: /setEncryptionKey now pushes the key within ~1 s, which shortens the window in
+   which data waits for its key - a side benefit.
+ - Big AEP bulk payloads: same send code and timeouts as the scheduler; only the moment changes.
+ - Cleanup schedulers: they delete only is_synced = true rows; PROCESSING rows are never touched.
+ - Order between records of the same flow is not guaranteed today either (scheduler retries
+   FAILED rows later); no new ordering promise is made.
+ - Logs: background lines carry the request's requestId and go to the same flow log file
+   (processInboxRecord already opens the flow LogContext).
+
+----------------------------------------------------------------------------------------------------
+ 7. IMPLEMENTATION ORDER  (each step compiles and keeps today's behaviour)
+----------------------------------------------------------------------------------------------------
+ Step 1  Branch feature/api-triggered-sync from main.
+ Step 2  Repositories + service wrappers (claim / release / stale / findForSend / isSynced).
+ Step 3  Claim + release + stale reset inside the 9 schedulers. Run the app: schedulers alone must
+         behave exactly as before (regression run of the existing syncAirportDetails guide + one
+         request per other API).
+ Step 4  sendNow(syncId) in the 9 schedulers.
+ Step 5  ApiSyncAsyncConfig, the two events, ApiTriggeredSyncListener, properties.
+ Step 6  Publish lines in SyncIngestionService and KeySyncOutboxService.
+ Step 7  Unit tests (Mockito, same style as KeySyncFlowTest):
+           - success on attempt 1 -> sendNow called once
+           - always false -> called exactly X times, then stops
+           - exception in sendNow -> counted as a failed attempt, loop continues
+           - enabled=false / entity type not listed -> never called
+           - claim lost -> processInboxRecord returns without sending
+ Step 8  End-to-end tests on a throwaway Postgres (section 8). Then Sonar scan, commit, push,
+         zip of changed files into changeZipFiles (same as before).
+
+----------------------------------------------------------------------------------------------------
+ 8. TEST PLAN  (throwaway database, mock Central and mock Vendor)
+----------------------------------------------------------------------------------------------------
+ Set every data scheduler delay to 10 minutes for T1-T5 so that anything sent must have been sent
+ by the new thread.
+ T1  Each of the 8 data APIs with mock mode SUCCESS: answer unchanged; within ~1 s the record is
+     is_synced = true with exactly one outbox row; log "sent on attempt 1"; mock logs
+     signatureValid=true.
+ T2  /setEncryptionKey: key_sync_outbox rows become SYNCED within ~1 s.
+ T3  Mock mode FAILED, X=3: exactly 3 outbox rows (FAILED), log "left for the scheduler";
+     switch mock to SUCCESS, set scheduler delay back to 30 s -> scheduler sends it.
+ T4  Mock mode 500: X attempts, inbox back to RECEIVED (not PROCESSING), then scheduler sends.
+ T5  enabled=false: nothing sent until the scheduler runs (today's behaviour).
+ T6  Race: scheduler delay 1 s, initial-delay 0, 200 access-log requests -> every inbox row has
+     exactly ONE SUCCESS outbox row (SQL: GROUP BY entity_id HAVING count(*) > 1 among SUCCESS
+     rows must return nothing).
+ T7  Stale claim: set a row to PROCESSING with updated_at 10 min ago -> next scheduler run puts it
+     back to RECEIVED and sends it.
+ T8  Queue full: queue-capacity=1, pool 1, 50 fast requests -> all answered 200, WARN "queue full",
+     every record still synced later by the scheduler.
+ T9  key.destination.validation.enabled=true without delivered keys -> X deferred attempts,
+     claim released (status RECEIVED), nothing sent - same as the scheduler today.
+ T10 Stop the JVM during an attempt (mock vendor slowed) -> restart -> record sent once.
+ T11 Duplicate requestId -> no second outbox row.
+
+----------------------------------------------------------------------------------------------------
+ 9. ROLLOUT ON THE OFFICE SERVER
+----------------------------------------------------------------------------------------------------
+ 1. Deploy with api.sync.immediate.enabled=false first - identical behaviour to today plus the
+    claim (verifies the claim in production with zero risk).
+ 2. Switch to true, max-attempts=3; watch the flow logs for "sent on attempt" and "left for the
+    scheduler".
+ 3. If a flow is too chatty (heartbeats), list only the wanted types in
+    api.sync.immediate.entity-types.
+ Rollback: enabled=false. No data or schema to undo.
+
+----------------------------------------------------------------------------------------------------
+ 10. RISKS AND HOW THEY ARE COVERED
+----------------------------------------------------------------------------------------------------
+ Double send                         -> database claim on every send path (3.3), test T6.
+ Thread/connection exhaustion        -> bounded pool and queue, overflow left to scheduler (3.4), T8.
+ Record stuck in PROCESSING          -> stale-claim reset each scheduler run (3.3), T7/T10.
+ Sending before commit / rolled back -> AFTER_COMMIT listener (3.2).
+ API slowed down                     -> work runs on the pool, initial delay, API thread returns.
+ Behaviour change for schedulers     -> only the claim lines; step 3 regression run proves it.
+ Office config not updated           -> every property has a code default; kill switch.
+====================================================================================================

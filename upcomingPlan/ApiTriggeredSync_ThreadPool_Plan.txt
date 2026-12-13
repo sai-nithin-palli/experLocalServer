@@ -1,0 +1,284 @@
+====================================================================================================
+ THREAD-POOL PLAN - SEND RIGHT AFTER THE API ANSWERS, USING ONE SHARED, BOUNDED THREAD POOL
+ Project : experLocalServer
+ Status  : PLAN ONLY - no code changed yet
+ Related : ApiTriggeredSync_Execution_Plan.txt (same folder) describes the whole feature. This file
+           is the detailed design of the thread-pool part and is complete on its own.
+====================================================================================================
+
+----------------------------------------------------------------------------------------------------
+ 1. WHAT WE BUILD
+----------------------------------------------------------------------------------------------------
+When an API stores a record (Central -> Vendor or Vendor -> Central), it answers the caller as
+today. Then ONE task is handed to ONE shared thread pool. A pool thread runs that task: it tries to
+send that one record with the existing scheduler code, at most X times, and stops at the first
+success. If all X fail, the record stays for the scheduler. The schedulers keep running unchanged.
+
+   1 API hit  ->  1 task  ->  1 pool thread for the whole task (all X attempts)  ->  thread returns
+   to the pool and serves the next task.
+
+----------------------------------------------------------------------------------------------------
+ 2. WHY A POOL AND NOT A THREAD PER API HIT
+----------------------------------------------------------------------------------------------------
+ Thread per hit                                   | Shared bounded pool (this plan)
+ -------------------------------------------------+-------------------------------------------------
+ No upper limit: a burst of 1000 calls = 1000     | At most max-size threads (default 4) ever exist
+ threads, each with ~1 MB stack                   | for this work
+ Destination down -> every thread lives for X     | Destination down -> 4 threads busy, the rest
+ attempts -> memory / thread exhaustion -> whole  | queued (bounded) or left for the scheduler; the
+ app (APIs too) can go down                       | app stays healthy
+ Each thread may hold a DB connection; Hikari has | Max 4 connections used by this work, 6 always
+ 10 -> APIs start waiting for connections         | left for the APIs and schedulers
+ Thread create/destroy on every call              | Threads reused
+ Not stopped cleanly on shutdown                  | Spring drains and stops it on shutdown
+ MDC (requestId in logs) lost                     | TaskDecorator copies MDC into every task
+Nothing is ever lost with the pool: the record is COMMITTED in the database before the task is
+submitted. If the pool cannot take the task, the record simply goes on the next scheduler run.
+
+----------------------------------------------------------------------------------------------------
+ 3. POOL DESIGN
+----------------------------------------------------------------------------------------------------
+ 3.1 One pool for all APIs
+   Bean name "apiSyncExecutor" (Spring ThreadPoolTaskExecutor). One pool, shared by all 9 APIs.
+   One pool per API would multiply threads (9 x 4 = 36) and DB connections for no benefit; the
+   work is the same kind (one HTTP call + a few small DB updates).
+
+ 3.2 How ThreadPoolTaskExecutor hands out work (important for sizing)
+   new task arrives:
+     1. fewer than core-size threads running      -> start a new thread for it
+     2. core threads busy, queue not full         -> put it in the queue
+     3. queue full, fewer than max-size threads   -> start an extra thread (up to max-size)
+     4. queue full and max-size threads busy      -> REJECTED -> our handler logs, record left for
+                                                     the scheduler
+   Extra threads above core-size stop after keep-alive seconds of idleness.
+
+ 3.3 Default sizes and why
+   core-size        2    normal traffic: a send takes ~50-500 ms, 2 threads clear it easily
+   max-size         4    bursts / slow destination; keeps DB use at <= 4 of 10 Hikari connections
+   queue-capacity   500  ~ a few minutes of peak traffic; beyond that the scheduler is the safer
+                         path anyway (the destination is clearly struggling)
+   keep-alive       60 s
+   thread name      api-sync-1, api-sync-2 ... (easy to find in logs / thread dumps)
+   Worst-case time one task holds a thread:
+     initial-delay + X * (connect 5 s + read 15 s) + (X-1) * retry-delay
+     defaults: 1 + 3*20 + 2*5 = 71 s (only when the destination hangs on every call)
+   Rule of thumb printed in the properties comment: keep max-size <= Hikari pool / 2.
+
+ 3.4 Rejection (pool and queue full)
+   Custom RejectedExecutionHandler: logs one WARN
+     "[ApiSync] pool busy - SyncId={} ({}) left for the scheduler"
+   and does NOT throw. So the API thread is never affected and the caller already has its answer.
+   (Spring's default AbortPolicy would throw TaskRejectedException; we do not use it.)
+
+ 3.5 Logging context (MDC)
+   TaskDecorator: on submit, copy MDC.getCopyOfContextMap(); in the pool thread set it before the
+   task, clear it in finally. So every background line carries the API's requestId and flow and
+   lands in the same flow log file (aep-device.log, access-log.log, ...).
+
+ 3.6 Shutdown
+   setWaitForTasksToCompleteOnShutdown(true), setAwaitTerminationSeconds(30).
+   Sleeping tasks are interrupted: the task restores the interrupt flag and returns; its record is
+   RECEIVED/FAILED (or PROCESSING -> released by the stale-claim reset), so the scheduler sends it
+   after restart. Nothing lost, nothing doubled.
+
+ 3.7 Kill switch and per-type switch
+   api.sync.immediate.enabled=false   -> no task is submitted at all (exactly today's behaviour)
+   api.sync.immediate.entity-types=   -> empty = all; or a list, e.g. keep DEVICE_HEARTBEAT_SYNC off
+
+----------------------------------------------------------------------------------------------------
+ 4. WHEN AND HOW A TASK IS SUBMITTED
+----------------------------------------------------------------------------------------------------
+   SyncIngestionService.processX()  (@Transactional)
+       save payload + inbox row
+       applicationEventPublisher.publishEvent(new InboxSavedEvent(ENTITY_TYPE, savedInbox.getSyncId()))
+   commit
+   Spring calls ApiTriggeredSyncListener.onInboxSaved(event)
+       @TransactionalEventListener(phase = AFTER_COMMIT)  -> only after the row is really saved;
+                                                             rollback = no event = no task
+       @Async("apiSyncExecutor")                          -> runs as a task on the pool; the API
+                                                             thread does not wait
+   Idempotency branches ("already processed") publish nothing -> no task for duplicates.
+   /setEncryptionKey and /addKey: KeySyncOutboxService.createRecord publishes
+   KeySyncReadyEvent(syncId) the same way.
+
+----------------------------------------------------------------------------------------------------
+ 5. WHAT ONE TASK DOES
+----------------------------------------------------------------------------------------------------
+   onInboxSaved(event):
+     if (!enabled || !entityTypeEnabled(event.entityType())) return;
+     sleep(initialDelayMs)                       // caller surely has its answer first
+     for attempt = 1 .. maxAttempts:
+         sent = sendOnce(event.entityType(), event.syncId())
+         if (sent) { log.info("[ApiSync] SyncId={} sent on attempt {}"); return; }
+         if (attempt < maxAttempts) sleep(retryDelayMs)
+     log.info("[ApiSync] SyncId={} not sent after {} attempts - left for the scheduler")
+
+   sendOnce -> plain switch on entity type -> <scheduler>.sendNow(syncId)
+     wrapped in try/catch(Exception): an exception counts as a failed attempt, never kills the task.
+
+   <scheduler>.sendNow(syncId)   (new public method at the end of each of the 9 schedulers)
+     load the row with payload + key (JOIN FETCH, like the scheduler batch query)
+     already synced or gone -> return true (nothing to do)
+     processInboxRecord(row)      <- the existing scheduler code, unchanged except the claim lines
+     destination-down exception -> return false
+     return isSynced(syncId)
+
+----------------------------------------------------------------------------------------------------
+ 6. MUST-HAVE COMPANION: THE CLAIM (prevents double sending)
+----------------------------------------------------------------------------------------------------
+ A pool means more than one thread can send. Today only the single scheduling thread sends. With
+ the pool, a pool thread and the scheduler (or two pool threads after a duplicate event) could
+ pick the same row. So every send path first claims the row in the database:
+
+   claim   UPDATE inbox SET processing_status = PROCESSING(2), updated_at = now
+            WHERE sync_id = :id AND is_synced = false AND processing_status IN (RECEIVED, FAILED)
+           -> 1 row updated = this thread owns it; 0 = someone else has it -> skip
+   release on "key not ready" and "destination down": back to RECEIVED
+   success / permanent failure already set PROCESSED / FAILED
+   stale   each scheduler run resets PROCESSING rows older than sync.claim.timeout-minutes (5)
+           of its entity type back to RECEIVED (covers a server stop mid-send)
+ PROCESSING(2) already exists in ProcessingStatus and is never used today; KeySyncStatus also has
+ PROCESSING for key_sync_outbox. No schema change. The claim goes in the first line of the existing
+ processInboxRecord, so the scheduler and the pool use the same protection.
+
+----------------------------------------------------------------------------------------------------
+ 7. CONFIGURATION  (append at the end of application.properties)
+----------------------------------------------------------------------------------------------------
+#Send right after the API answers, on a bounded thread pool. Not sent after max-attempts = left
+#for the schedulers. enabled=false behaves exactly as before.
+api.sync.immediate.enabled=true
+api.sync.immediate.max-attempts=3
+api.sync.immediate.initial-delay-ms=1000
+api.sync.immediate.retry-delay-ms=5000
+#Empty = all entity types; or a comma list, e.g. AEP_SYNC,DEVICE_SYNC,AIRPORT_DETAILS_SYNC
+api.sync.immediate.entity-types=
+#Thread pool. Keep max-size <= half of the DB pool (Hikari default 10).
+api.sync.immediate.pool.core-size=2
+api.sync.immediate.pool.max-size=4
+api.sync.immediate.pool.queue-capacity=500
+api.sync.immediate.pool.keep-alive-seconds=60
+#A claim older than this is treated as abandoned (server stopped mid-send) and released.
+sync.claim.timeout-minutes=5
+
+All @Value fields carry the same defaults in code (e.g. ${api.sync.immediate.pool.max-size:4}), so
+the office server starts even before its external properties file is updated.
+
+----------------------------------------------------------------------------------------------------
+ 8. CODE SKETCH - THE POOL  (config/ApiSyncAsyncConfig.java, plain style, no lambdas needed)
+----------------------------------------------------------------------------------------------------
+@Configuration
+@EnableAsync
+public class ApiSyncAsyncConfig {
+    private static final Logger log = LoggerFactory.getLogger(ApiSyncAsyncConfig.class);
+
+    @Value("${api.sync.immediate.pool.core-size:2}")        private int coreSize;
+    @Value("${api.sync.immediate.pool.max-size:4}")         private int maxSize;
+    @Value("${api.sync.immediate.pool.queue-capacity:500}") private int queueCapacity;
+    @Value("${api.sync.immediate.pool.keep-alive-seconds:60}") private int keepAliveSeconds;
+
+    @Bean("apiSyncExecutor")
+    public ThreadPoolTaskExecutor apiSyncExecutor() {
+        ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
+        executor.setCorePoolSize(coreSize);
+        executor.setMaxPoolSize(maxSize);
+        executor.setQueueCapacity(queueCapacity);
+        executor.setKeepAliveSeconds(keepAliveSeconds);
+        executor.setThreadNamePrefix("api-sync-");
+        executor.setTaskDecorator(new MdcTaskDecorator());          // small nested class below
+        executor.setRejectedExecutionHandler(new LeaveForSchedulerPolicy());
+        executor.setWaitForTasksToCompleteOnShutdown(true);
+        executor.setAwaitTerminationSeconds(30);
+        executor.initialize();
+        return executor;
+    }
+
+    // Copies the request's logging context (requestId, flow) into the pool thread.
+    static class MdcTaskDecorator implements TaskDecorator {
+        public Runnable decorate(Runnable task) {
+            Map<String, String> context = MDC.getCopyOfContextMap();
+            return new Runnable() {
+                public void run() {
+                    if (context != null) MDC.setContextMap(context);
+                    try { task.run(); } finally { MDC.clear(); }
+                }
+            };
+        }
+    }
+
+    // Pool and queue full: never throw at the API; the record is already saved for the scheduler.
+    static class LeaveForSchedulerPolicy implements RejectedExecutionHandler {
+        public void rejectedExecution(Runnable task, ThreadPoolExecutor executor) {
+            log.warn("[ApiSync] pool busy (active={}, queued={}) - record left for the scheduler",
+                    executor.getActiveCount(), executor.getQueue().size());
+        }
+    }
+}
+ Notes:
+ - @EnableAsync is new to the project; no existing @Async exists, so nothing else changes.
+ - The scheduling thread is untouched (Spring's own scheduler); the pool is separate, so a slow
+   send in the pool never delays a scheduler run, and vice versa.
+ - The rejected log line has no SyncId (the task is opaque at that point). The listener logs the
+   SyncId when it is submitted (DEBUG), so the two lines can be matched by requestId (MDC).
+
+----------------------------------------------------------------------------------------------------
+ 9. FILE LIST
+----------------------------------------------------------------------------------------------------
+ NEW
+   config/ApiSyncAsyncConfig.java            the pool (section 8)
+   event/InboxSavedEvent.java                record (entityType, syncId)
+   event/KeySyncReadyEvent.java              record (syncId)
+   scheduler/ApiTriggeredSyncListener.java   the task (section 5), @Async("apiSyncExecutor")
+ CHANGED (new code appended at the end of each file where possible)
+   service/SyncIngestionService.java         publisher + 8 publish lines (after inbox saves)
+   service/KeySyncOutboxService.java         publish KeySyncReadyEvent in createRecord
+   4 inbox repositories + KeySyncOutboxRepository   claim / release / stale reset / findForSend
+   7 scheduler services                      thin @Transactional wrappers of those
+   9 schedulers                              claim/release lines in processInboxRecord,
+                                             stale reset at run start, new sendNow(syncId)
+   application.properties                    block from section 7
+ UNCHANGED
+   controllers, DTOs, responses, filters, entities, schema, cleanup and terminal-heartbeat
+   schedulers, mocks
+
+----------------------------------------------------------------------------------------------------
+ 10. MONITORING (what to look for in the logs)
+----------------------------------------------------------------------------------------------------
+   "[ApiSync] SyncId=.. sent on attempt 1"              normal
+   "[ApiSync] SyncId=.. sent on attempt 2/3"            destination flaky, recovered
+   "[ApiSync] .. left for the scheduler"                destination down or rejecting; scheduler takes over
+   "[ApiSync] pool busy (active=4, queued=500)"         burst or long outage; raise sizes only if
+                                                        DB pool allows, otherwise fine (scheduler path)
+   Thread dump: threads named api-sync-N.
+   Optional later: log pool stats (active/queued/completed) once per minute from a scheduler.
+
+----------------------------------------------------------------------------------------------------
+ 11. TESTS FOR THE POOL PART  (throwaway Postgres + mocks; scheduler delays set to 10 min so only
+     the pool can send)
+----------------------------------------------------------------------------------------------------
+ P1  One request per API, mock SUCCESS -> sent within ~1 s on a thread named api-sync-N, one
+     SUCCESS outbox row, requestId present on the background log lines (MDC).
+ P2  Mock 500, X=3 -> 3 attempts on the same thread, "left for the scheduler", inbox RECEIVED.
+ P3  Pool limit: core 1, max 1, queue 1, mock vendor slowed (or 500 with long retry-delay),
+     20 fast API calls -> every API answers 200 immediately, "pool busy" WARNs, no exception,
+     all 20 rows synced later by the scheduler.
+ P4  Thread count never above max-size (jstack / log thread names during P3).
+ P5  DB connections: during P3, Hikari active connections <= max-size + API/scheduler usage
+     (enable Hikari DEBUG metrics or SELECT count(*) FROM pg_stat_activity).
+ P6  Race: scheduler delay 1 s, initial-delay 0, 200 requests -> exactly one SUCCESS outbox row
+     per inbox row (claim works across pool threads and scheduler).
+ P7  Shutdown during retry-delay -> app stops within 30 s; after restart the record is sent once.
+ P8  enabled=false -> no api-sync threads created at all; behaviour identical to today.
+ P9  Unit tests (Mockito, like KeySyncFlowTest): stop after first success; exactly X calls when
+     always failing; exception counted as attempt; interrupt stops the loop; rejection handler
+     does not throw.
+
+----------------------------------------------------------------------------------------------------
+ 12. ROLLOUT
+----------------------------------------------------------------------------------------------------
+ 1. Deploy with api.sync.immediate.enabled=false (claim active, pool idle) - same behaviour as today.
+ 2. Enable with defaults (2/4/500, X=3). Watch "sent on attempt" vs "left for the scheduler" and
+    any "pool busy" lines for a few days.
+ 3. Tune: more attempts only if the destination is often briefly unavailable; bigger pool only if
+    "pool busy" appears in normal traffic AND the DB pool is raised accordingly.
+ Rollback: enabled=false. No data or schema to undo.
+====================================================================================================
